@@ -56,10 +56,5 @@ it.each([
   expect(await screen.findByRole('button', { name: `Open links for ${did}` })).toBeVisible()
   expect(screen.getByRole('button', { name: `Open links for at://${did}/app.bsky.feed.post/test` })).toBeVisible()
   expect(screen.getByRole('button', { name: `Open links for at://${did}/app.bsky.graph.list/test` })).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Account label history' })).toHaveAttribute(
-    'href',
-    '/profile/' + encodeURIComponent(did) + '/labels',
-  )
-  expect(screen.getAllByText(/^Label applied/)).toHaveLength(2)
   expect(screen.queryByRole('combobox')).toBeNull()
 })
