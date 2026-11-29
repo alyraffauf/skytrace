@@ -6,9 +6,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryKeys } from '../src/data/queryKeys'
 import { ListPage } from '../src/pages/ListPage'
-import type { ListSummary } from '../src/types'
+import type { LabelEvent, ListSummary } from '../src/types'
 import { createTestQueryClient, jsonResponse as response } from './testUtils'
-import { did, identity, profile, actorReference } from './actorFixtures'
+import { LabelviewClient } from '../src/data/api/labelview'
+import { cid, did, identity, profile, actorReference } from './actorFixtures'
 
 describe('list block count', () => {
   it('shows how many people block the list', async () => {
@@ -104,6 +105,7 @@ describe('list member pagination', () => {
       kind: 'list',
       uri: listUri,
       name: 'Members test',
+      cid,
       purpose: 'app.bsky.graph.defs#curatelist',
       owner: actorReference,
     })
@@ -118,6 +120,47 @@ describe('list member pagination', () => {
     )
     return { ...view, queryClient }
   }
+
+  it('shows labels for the list URI and matching version alongside its members', async () => {
+    vi.stubGlobal('__SKYTRACE_CONFIG__', { labelviewUrl: 'https://index.example' })
+    const label: LabelEvent = {
+      kind: 'labelEvent',
+      id: '1',
+      subject: listUri,
+      sourceDid: did,
+      value: 'list-only',
+      createdAt: '2026-11-01T00:00:00Z',
+      negated: true,
+    }
+    const history = vi.spyOn(LabelviewClient.prototype, 'recordHistory').mockResolvedValue([
+      { ...label, subjectCid: cid },
+      {
+        ...label,
+        id: '2',
+        value: 'previous-version',
+        subjectCid: 'bafyreihyrpefhacm6kkp4qlmq6jpv4xpcxc36w2ihawobk335ptnmbk57y',
+      },
+    ])
+    vi.spyOn(ListDataService.prototype, 'listMembers').mockResolvedValue({ items: [] })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ error: 'RecordNotFound' }, 404)))
+    const { queryClient } = renderMembers()
+    expect(await screen.findByRole('heading', { name: 'List labels' })).toBeVisible()
+    expect(history).toHaveBeenCalledWith(listUri, expect.any(AbortSignal))
+    expect(screen.getByText('list-only')).toBeVisible()
+    expect(screen.getByText('Removed')).toBeVisible()
+    expect(screen.queryByText('previous-version')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Members' })).toBeVisible()
+
+    history.mockRejectedValueOnce(new Error('Index unavailable')).mockResolvedValueOnce([])
+    await act(() =>
+      queryClient.invalidateQueries({ queryKey: ['labelview-record-history', 'https://index.example', listUri] }),
+    )
+    expect(await screen.findByRole('heading', { name: "Couldn't refresh list labels" })).toBeVisible()
+    expect(screen.getByText('list-only')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByText('list-only')).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 
   it('shows loading and an initial error, then retries to an empty result', async () => {
     let reject!: (error: Error) => void

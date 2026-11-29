@@ -14,8 +14,12 @@ export function mergeLabeledPosts(items: LabeledPost[]): LabeledPost[] {
       })
       continue
     }
-    if (!item.labels.some((label) => !current.labels.has(label.id))) continue
-    for (const label of item.labels) current.labels.set(label.id, label)
+    if (item.hasUnavailableLabels && !current.item.hasUnavailableLabels) {
+      current.item = { ...current.item, hasUnavailableLabels: true }
+    }
+    const labels = item.labels.filter((label) => !label.subjectCid || label.subjectCid === current.item.post.cid)
+    if (!labels.some((label) => !current.labels.has(label.id))) continue
+    for (const label of labels) current.labels.set(label.id, label)
     current.changed = true
   }
   const merged: LabeledPost[] = []

@@ -38,3 +38,11 @@ it('retains unmatched removals, breaks timestamp ties by ID, and keeps unavailab
     unavailable,
   ])
 })
+
+it('pairs an indexed removal with the earlier application within the same millisecond', () => {
+  const applied = { ...application, id: '20', createdAt: '2026-01-01T00:00:00.000001Z' }
+  const removed = { ...application, id: '21', createdAt: '2026-01-01T00:00:00.000002Z', negated: true }
+  expect(groupLabelHistory([removed, applied], 'newest-first')).toEqual([
+    { ...removed, addedAt: applied.createdAt, expiresAt: undefined },
+  ])
+})

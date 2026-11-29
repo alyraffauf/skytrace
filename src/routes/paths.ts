@@ -14,3 +14,7 @@ export function listPath(uri: string): string | undefined {
   if (!record || record.collection !== 'app.bsky.graph.list') return undefined
   return `/list/${encodeURIComponent(record.repo)}/${encodeURIComponent(record.rkey)}`
 }
+
+export function labelPath(issuer: string, value: string): string {
+  return `/label/${encodeURIComponent(issuer)}?${new URLSearchParams({ value })}`
+}

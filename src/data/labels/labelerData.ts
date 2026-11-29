@@ -1,3 +1,4 @@
+import { ClientResponseError } from '@atcute/client'
 import { queryOptions } from '@tanstack/react-query'
 import { AppBskyLabelerService } from '@atcute/bluesky'
 import { getLabelerEndpoint, isPlcDid, isWebDid } from '@atcute/identity'
@@ -14,6 +15,25 @@ export class LabelerDataService {
     private readonly core: PublicDataCore,
     private readonly sharedRequests: SharedQueryRequests,
   ) {}
+
+  statusQueryOptions(did?: ActorIdentity['did']) {
+    return queryOptions({
+      queryKey: queryKeys.labelerStatus(did),
+      enabled: !!did,
+      queryFn: async ({ signal }) => {
+        if (!did) return false
+        try {
+          const declaration = await this.core.record(`at://${did}/app.bsky.labeler.service/self`, signal)
+          return Boolean(parsedRecord(AppBskyLabelerService.mainSchema, declaration))
+        } catch (error) {
+          if (error instanceof ClientResponseError && (error.status === 404 || error.error === 'RecordNotFound'))
+            return false
+          throw error
+        }
+      },
+      staleTime: CACHE_TTL_MS.profile,
+    })
+  }
 
   definitionsQueryOptions(did: ActorIdentity['did']) {
     return queryOptions({

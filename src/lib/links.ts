@@ -1,8 +1,8 @@
-import { isCanonicalResourceUri } from '@atcute/lexicons/syntax'
+import { isResourceUri, parseResourceUri } from '@atcute/lexicons/syntax'
 import { tryParseRecordUri } from './atproto/uri'
 
 export function pdslsRecordUrl(uri: string): string | undefined {
-  return isCanonicalResourceUri(uri) ? `https://pdsls.dev/${uri}` : undefined
+  return isResourceUri(uri) ? `https://pdsls.dev/${uri}` : undefined
 }
 
 export function skythreadPostUrl(uri: string): string | undefined {
@@ -33,8 +33,10 @@ function encodeSocialPathSegment(value: string): string {
 }
 
 export function socialPathForAtUri(uri: string): string | undefined {
-  const record = tryParseRecordUri(uri)
-  if (!record) return undefined
+  if (!isResourceUri(uri)) return undefined
+  const record = parseResourceUri(uri)
+  if (!record.rkey || record.fragment) return undefined
+  if (record.collection === 'app.bsky.actor.profile' && record.rkey === 'self') return socialProfilePath(record.repo)
   if (record.collection === 'app.bsky.feed.post') {
     return socialPostPath(record.repo, record.rkey)
   }

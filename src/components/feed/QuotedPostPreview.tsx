@@ -18,8 +18,8 @@ export function QuotedPostPreview({ uri, service }: { uri: FeedPost['uri']; serv
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
         <MiniActor actor={post.author} />
-        <div className="flex items-center gap-1 text-xs text-zinc-400 dark:text-zinc-500">
-          {formatDateTime(post.createdAt)}
+        <div className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
+          <time dateTime={post.createdAt}>{formatDateTime(post.createdAt) ?? 'Date unknown'}</time>
           <RecordLinksMenu recordUri={post.uri} label="quoted post" />
         </div>
       </div>

@@ -1,6 +1,11 @@
+import { recordVersionLabels } from '../lib/labels/history'
+import { RecordLabels } from '../components/labels/RecordLabels'
+import { useLabelDisplayNames } from '../hooks/useLabelDisplayNames'
+import type { LabelviewClient } from '../data/api/labelview'
+import { CACHE_TTL_MS } from '../data/runtime/cachePolicy'
 import { ListMembers } from '../components/lists/ListMembers'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { isRecordKey } from '@atcute/lexicons/syntax'
+import { isRecordKey, isCanonicalResourceUri, type CanonicalResourceUri } from '@atcute/lexicons/syntax'
 import { useParams } from 'react-router-dom'
 import { MiniActor } from '../components/actors/ActorIdentity'
 import { ListAvatar } from '../components/lists/ListRow'
@@ -27,10 +32,13 @@ export function ListPage() {
   let content
   let title = 'List — SkyTrace'
   if (identityQuery.isError)
-    content = <ErrorState error={identityQuery.error} retry={() => void identityQuery.refetch()} />
+    content = (
+      <ErrorState resourceLabel="list owner" error={identityQuery.error} retry={() => void identityQuery.refetch()} />
+    )
   else if (identityQuery.isPending) content = <ListPageSkeleton />
   else if (!listUri) content = <UnavailableListPage reason="This list address is invalid." />
-  else if (listQuery.isError) content = <ErrorState error={listQuery.error} retry={() => void listQuery.refetch()} />
+  else if (listQuery.isError)
+    content = <ErrorState resourceLabel="list" error={listQuery.error} retry={() => void listQuery.refetch()} />
   else if (listQuery.isPending) content = <ListPageSkeleton />
   else if (!listQuery.data) content = <UnavailableListPage reason="This list is unavailable." />
   else if (listQuery.data.kind === 'unavailable') content = <UnavailableListPage reason={listQuery.data.reason} />
@@ -78,6 +86,11 @@ function ResolvedListPage({ list, service }: { list: ListSummary; service: Publi
         {list.description && (
           <p className="col-span-3 max-w-3xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">{list.description}</p>
         )}
+        {service.labelview && isCanonicalResourceUri(list.uri) && (
+          <div className="col-span-3 empty:hidden">
+            <ListLabels uri={list.uri} cid={list.cid} index={service.labelview} service={service} />
+          </div>
+        )}
       </header>
 
       {listBlockCountQuery.data !== undefined && (
@@ -91,6 +104,46 @@ function ResolvedListPage({ list, service }: { list: ListSummary; service: Publi
 
       <ListMembers listUri={list.uri} lists={service.lists} />
     </article>
+  )
+}
+
+function ListLabels({
+  uri,
+  cid,
+  index,
+  service,
+}: {
+  uri: CanonicalResourceUri
+  cid: ListSummary['cid']
+  index: LabelviewClient
+  service: PublicDataService
+}) {
+  const query = useQuery({
+    queryKey: ['labelview-record-history', index.origin, uri],
+    staleTime: CACHE_TTL_MS.activity,
+    queryFn: ({ signal }) => index.recordHistory(uri, signal),
+  })
+  const { labels, hasUnavailableLabels } = recordVersionLabels(query.data ?? [], cid)
+  const names = useLabelDisplayNames(labels, service)
+  return (
+    <>
+      {(labels.length > 0 || hasUnavailableLabels) && (
+        <RecordLabels
+          hasUnavailableLabels={hasUnavailableLabels}
+          title="List labels"
+          labels={labels}
+          displayNames={names}
+        />
+      )}
+      {query.isError && (
+        <ErrorState
+          resourceLabel="list labels"
+          mode={query.data ? 'refresh' : 'initial'}
+          retry={() => void query.refetch()}
+          isRetrying={query.isFetching}
+        />
+      )}
+    </>
   )
 }
 

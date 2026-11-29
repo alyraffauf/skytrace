@@ -53,6 +53,7 @@ export type RelationshipEntry = {
 
 export type ListSummary = {
   kind: 'list'
+  cid?: Cid
   uri: string
   name: string
   description?: string
@@ -72,6 +73,7 @@ export type ListMembership = {
 export type LabelEvent = {
   kind: 'labelEvent'
   id: string
+  subjectCid?: Cid
   sourceDid: Did
   subject: GenericUri
   value: string
@@ -90,6 +92,7 @@ export type LabelValueDefinition = {
 
 export type LabeledPost = {
   kind: 'labeledPost'
+  hasUnavailableLabels?: boolean
   post: FeedPost
   labels: LabelEvent[]
 }
@@ -99,6 +102,7 @@ export type Facet = AppBskyRichtextFacet.Main
 export type FeedImage = { cid: Cid; alt: string }
 
 export type FeedPost = {
+  cid?: Cid
   kind: 'post'
   uri: CanonicalResourceUri
   author: ActorReference

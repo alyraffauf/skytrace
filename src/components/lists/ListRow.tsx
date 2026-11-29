@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { MiniActor } from '../actors/ActorIdentity'
 import { ImageWithFallback } from '../ui/ImageWithFallback'
 import { RecordLinksMenu } from '../records/RecordLinksMenu'
@@ -10,7 +11,15 @@ import type { ListMembership, ListSummary, UnavailableItem } from '../../types'
 import { Link } from 'react-router-dom'
 import { compactRowClassName, UnavailableRow } from '../records/RecordList'
 
-export function ListRow({ list, membership }: { list: ListSummary | UnavailableItem; membership?: ListMembership }) {
+export function ListRow({
+  list,
+  membership,
+  footer,
+}: {
+  list: ListSummary | UnavailableItem
+  membership?: ListMembership
+  footer?: ReactNode
+}) {
   if (list.kind === 'unavailable') {
     return <UnavailableRow reason={list.reason} />
   }
@@ -65,6 +74,7 @@ export function ListRow({ list, membership }: { list: ListSummary | UnavailableI
           label={list.name}
         />
       </div>
+      {footer && <div className="col-start-2 col-end-[-1]">{footer}</div>}
     </article>
   )
 }

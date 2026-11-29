@@ -1,5 +1,5 @@
 import { LoadingRowContents } from '../records/LoadingRowContents'
-import { ArrowPathIcon, ExclamationTriangleIcon, InboxIcon } from '@heroicons/react/24/outline'
+import { ExclamationTriangleIcon, InboxIcon } from '@heroicons/react/24/outline'
 import { ClientResponseError } from '@atcute/client'
 
 export function LoadingRows({ count = 3 }: { count?: number }) {
@@ -44,26 +44,46 @@ export function EmptyState({
   )
 }
 
-export function ErrorState({ error, retry }: { error: Error; retry?: () => void }) {
-  const message = readableError(error)
+export function ErrorState({
+  resourceLabel,
+  error,
+  mode = 'initial',
+  retry,
+  isRetrying = false,
+}: {
+  resourceLabel: string
+  error?: Error
+  mode?: 'initial' | 'refresh'
+  retry?: () => void
+  isRetrying?: boolean
+}) {
+  const refreshing = mode === 'refresh'
+  const message = refreshing
+    ? `Showing previously loaded ${resourceLabel}. Try again in a moment.`
+    : error
+      ? readableError(error)
+      : 'Try again in a moment.'
   return (
-    <section
-      role="alert"
-      className="border-b border-red-200 bg-red-50/60 px-5 py-6 text-center dark:border-red-900 dark:bg-red-950/30"
-    >
-      <ExclamationTriangleIcon className="mx-auto size-8 text-red-500 dark:text-red-400" aria-hidden="true" />
-      <h2 className="mt-2 font-semibold text-red-950 dark:text-red-200">Couldn&apos;t load</h2>
-      <p className="mt-1 text-sm text-red-800 dark:text-red-300">{message}</p>
-      {retry && (
-        <button
-          type="button"
-          onClick={retry}
-          className="mt-4 inline-flex items-center gap-2 border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-zinc-900 dark:text-red-300 dark:hover:bg-red-950/60"
-        >
-          <ArrowPathIcon className="size-4" aria-hidden="true" /> Retry
-        </button>
-      )}
-    </section>
+    <div role="alert">
+      <EmptyState
+        title={`Couldn't ${refreshing ? 'refresh' : 'load'} ${resourceLabel}`}
+        className={refreshing ? '' : 'mt-8 border-none py-12 sm:mt-12'}
+        action={
+          retry && (
+            <button
+              type="button"
+              disabled={isRetrying}
+              onClick={retry}
+              className="inline-flex min-h-9 items-center justify-center rounded-sm border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            >
+              {isRetrying ? 'Trying again…' : 'Retry'}
+            </button>
+          )
+        }
+      >
+        {message}
+      </EmptyState>
+    </div>
   )
 }
 

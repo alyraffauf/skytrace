@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mergeFeedItems } from '../src/lib/posts/feed'
 import { mergeLabeledPosts } from '../src/lib/posts/labeledPosts'
 import type { FeedPost, LabeledPost, LabelEvent } from '../src/types'
-import { did, actorReference } from './actorFixtures'
+import { cid, did, actorReference } from './actorFixtures'
 
 const labeledPost: FeedPost = {
   kind: 'post',
@@ -35,6 +35,16 @@ it('keeps the original item when duplicate posts add no labels', () => {
     labels: [label('original', { expiresAt: '2027-01-01T00:00:00Z' })],
   }
   expect(mergeLabeledPosts([first, duplicate])[0]).toBe(first)
+})
+
+it('keeps version-bound labels with the post version they target across pages', () => {
+  const revisedCid = 'bafyreihyrpefhacm6kkp4qlmq6jpv4xpcxc36w2ihawobk335ptnmbk57y'
+  const original = label('original', { subjectCid: cid })
+  const revised = label('revised', { subjectCid: revisedCid })
+  const unversioned = label('whole-record')
+  const first: LabeledPost = { kind: 'labeledPost', post: { ...labeledPost, cid }, labels: [original] }
+  const later: LabeledPost = { ...first, post: { ...labeledPost, cid: revisedCid }, labels: [revised, unversioned] }
+  expect(mergeLabeledPosts([first, later])).toEqual([{ ...first, labels: [original, unversioned] }])
 })
 
 it('applies replacements only with new labels and preserves ties across duplicate batches', () => {

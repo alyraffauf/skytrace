@@ -34,14 +34,9 @@ export function ActorSearch({ autoFocus = false, compact = false }: ActorSearchP
   const inputSizeClassName = compact
     ? 'h-8 rounded-sm pl-10 pr-11 md:text-sm'
     : 'h-14 rounded-md pl-12 pr-14 shadow-[0_10px_35px_-22px_rgba(124,58,237,0.45)]'
-  let inputBorderClassName: string
-  if (error) {
-    inputBorderClassName = 'border-red-500'
-  } else if (compact) {
-    inputBorderClassName = 'border-zinc-500 hover:border-zinc-700 dark:hover:border-zinc-300'
-  } else {
-    inputBorderClassName = 'border-violet-500 hover:border-violet-700 dark:hover:border-violet-300'
-  }
+  const inputBorderClassName = compact
+    ? 'border-zinc-500 hover:border-zinc-700 dark:hover:border-zinc-300'
+    : 'border-violet-500 hover:border-violet-700 dark:hover:border-violet-300'
   const buttonBaseClassName = 'absolute right-0 top-1/2 grid -translate-y-1/2 place-items-center'
   const buttonVariantClassName = compact
     ? 'size-10 text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -120,8 +115,8 @@ export function ActorSearch({ autoFocus = false, compact = false }: ActorSearchP
           role="alert"
           className={
             compact
-              ? 'absolute left-0 top-11 z-50 border border-red-900 bg-white px-2.5 py-1.5 text-xs text-red-800 dark:bg-zinc-900 dark:text-red-300'
-              : 'mt-2 text-sm text-red-600 dark:text-red-400'
+              ? 'absolute left-0 top-11 z-50 border border-zinc-300 dark:border-zinc-700 bg-white px-2.5 py-1.5 text-xs text-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+              : 'mt-2 text-sm text-zinc-600 dark:text-zinc-400'
           }
         >
           {error}

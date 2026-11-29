@@ -1,19 +1,20 @@
 import { useRouteMetadata } from '../routes/metadata'
-import { isProfileTabEnabled, PROFILE_TABS } from '../routes/profileTabs'
+import { visibleProfileTabs, isLabelerTab, isProfileTabEnabled, PROFILE_TABS } from '../routes/profileTabs'
 import type { ProfileOutletContext } from './profileContext'
 import { AccountDetails } from '../components/profile/AccountDetails'
 import { ProfileTabsNav } from '../components/profile/ProfileTabsNav'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Suspense } from 'react'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, Navigate, Outlet } from 'react-router-dom'
 import { LinkifiedText } from '../components/ui/LinkifiedText'
 import { RecordLinksMenu } from '../components/records/RecordLinksMenu'
 import { ActorAvatar, actorHandle, actorLabel } from '../components/actors/ActorIdentity'
-import { ErrorState } from '../components/ui/States'
+import { LoadingRows, ErrorState } from '../components/ui/States'
 import { publicDataServiceFor, type PublicDataService } from '../data/publicData'
 import { socialProfilePath } from '../lib/links'
 import type { ActorProfile } from '../types'
 import type { ProfileHiddenReason } from '../data/actors/profileVisibility'
+import { profilePath, profileTabPath } from '../routes/paths'
 import { useRouteActor } from '../hooks/useRouteActor'
 
 export function ProfileLayout() {
@@ -23,6 +24,9 @@ export function ProfileLayout() {
   const visibilityQuery = useQuery(service.profileVisibility.queryOptions(actor))
   const visibleIdentity =
     visibilityQuery.isSuccess && visibilityQuery.data.visible ? visibilityQuery.data.profile.identity : undefined
+  const enabledTabs = PROFILE_TABS.filter(({ id }) => isProfileTabEnabled(id))
+  const hasLabelerTabs = enabledTabs.some(({ id }) => isLabelerTab(id))
+  const labeler = useQuery(service.labelers.statusQueryOptions(hasLabelerTabs ? visibleIdentity?.did : undefined))
   // Count scans are only needed for visible tabs; profile privacy checks remain independent.
   const blockedCountQuery = useQuery(
     service.blocks.blockedCountQueryOptions(isProfileTabEnabled('blocking') ? visibleIdentity : undefined),
@@ -36,13 +40,35 @@ export function ProfileLayout() {
   if (visibilityQuery.isPending) content = <ProfileSkeleton />
   else if (visibilityQuery.isError) {
     title = 'Profile unavailable — SkyTrace'
-    content = <ErrorState error={visibilityQuery.error} retry={() => void visibilityQuery.refetch()} />
+    content = (
+      <ErrorState resourceLabel="profile" error={visibilityQuery.error} retry={() => void visibilityQuery.refetch()} />
+    )
   } else if (!visibilityQuery.data.visible) {
     title = 'Profile unavailable — SkyTrace'
     content = <BlockedProfileState reason={visibilityQuery.data.reason} />
   } else {
     const profile = visibilityQuery.data.profile
-    title = `${actorHandle(profile.identity)} — ${profileTab.label} — SkyTrace`
+
+    let section = <Outlet context={{ profile, service } satisfies ProfileOutletContext} />
+    const available = visibleProfileTabs(labeler.data)
+    const activeTab = available.find((tab) => tab.id === profileTab.id)
+    title = `${actorHandle(profile.identity)} — ${activeTab?.label ?? profileTab.label} — SkyTrace`
+    if (!activeTab) {
+      const firstEnabled = enabledTabs[0]
+      const needsLabelerStatus =
+        labeler.data === undefined &&
+        ((isLabelerTab(profileTab.id) && isProfileTabEnabled(profileTab.id)) ||
+          (firstEnabled && isLabelerTab(firstEnabled.id)))
+      const first = available[0]
+      if (needsLabelerStatus && labeler.isPending) section = <LoadingRows />
+      else if (needsLabelerStatus && labeler.isError)
+        section = (
+          <ErrorState resourceLabel="labeler status" error={labeler.error} retry={() => void labeler.refetch()} />
+        )
+      else if (first)
+        section = <Navigate to={first.id === 'feed' ? profilePath(actor) : profileTabPath(actor, first.id)} replace />
+      else section = <p>No profile sections are available.</p>
+    }
     content = (
       <article className="min-h-[calc(100vh-3rem)] lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
         <aside className="border-b border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-950 lg:sticky lg:top-12 lg:h-[calc(100vh-5.75rem)] lg:overflow-y-auto lg:overscroll-contain lg:border-b-0 lg:border-r">
@@ -51,6 +77,7 @@ export function ProfileLayout() {
         <div className="min-w-0">
           <ProfileTabsNav
             actor={actor}
+            isLabeler={labeler.data}
             blockedCount={blockedCountQuery.data}
             blockedByCount={blockedByCountQuery.data}
           />
@@ -62,7 +89,7 @@ export function ProfileLayout() {
                 </div>
               }
             >
-              <Outlet context={{ profile, service } satisfies ProfileOutletContext} />
+              {section}
             </Suspense>
           </section>
         </div>

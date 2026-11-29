@@ -15,10 +15,10 @@ import { unavailable } from '../../data/recordResults'
 export function FeedRow({ item, service, footer }: { item: FeedItem; service: PublicDataService; footer?: ReactNode }) {
   if (item.kind === 'unavailable') return <UnavailableFeedItem item={item} />
   if (item.kind === 'repost') return <ResolvedRepost item={item} service={service} footer={footer} />
-  return <ResolvedFeedRow post={item} service={service} footer={footer} />
+  return <PostRow post={item} service={service} footer={footer} />
 }
 
-function ResolvedFeedRow({
+export function PostRow({
   post,
   repost,
   service,
@@ -89,7 +89,7 @@ function ResolvedRepost({
       </div>
     )
   }
-  return <ResolvedFeedRow repost={item} post={post} service={service} footer={footer} />
+  return <PostRow repost={item} post={post} service={service} footer={footer} />
 }
 
 function RepostByline({ item }: { item: Extract<FeedItem, { kind: 'repost' }> }) {

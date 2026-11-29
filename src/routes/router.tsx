@@ -4,14 +4,13 @@ import { AppLayout } from '../layouts/AppLayout'
 import { RouteError } from './RouteError'
 import { HomePage } from '../pages/HomePage'
 import type { RouteHandle } from './metadata'
-import { useRouteActor } from '../hooks/useRouteActor'
-import { profilePath, profileTabPath } from './paths'
-import { PROFILE_TABS, enabledProfileTabs, isProfileTabEnabled, type ProfileTabId } from './profileTabs'
+import { PROFILE_TABS, type ProfileTabId } from './profileTabs'
 
 const ProfileLayout = lazy(() =>
   import('../layouts/ProfileLayout').then((module) => ({ default: module.ProfileLayout })),
 )
 const FaqPage = lazy(() => import('../pages/FaqPage').then((module) => ({ default: module.FaqPage })))
+const LabelPage = lazy(() => import('../pages/LabelPage').then((module) => ({ default: module.LabelPage })))
 const ListPage = lazy(() => import('../pages/ListPage').then((module) => ({ default: module.ListPage })))
 
 const profilePages = {
@@ -22,6 +21,12 @@ const profilePages = {
   'labeled-posts': lazy(() =>
     import('../pages/profile/LabeledPostsPage').then((module) => ({ default: module.LabeledPostsPage })),
   ),
+  'labeling-activity': lazy(() =>
+    import('../pages/profile/LabelingActivityPage').then((module) => ({ default: module.LabelingActivityPage })),
+  ),
+  'label-values': lazy(() =>
+    import('../pages/profile/LabelerValuesPage').then((module) => ({ default: module.LabelerValuesPage })),
+  ),
   blocking: lazy(() => import('../pages/profile/BlockingPage').then((module) => ({ default: module.BlockingPage }))),
   'blocked-by': lazy(() =>
     import('../pages/profile/BlockedByPage').then((module) => ({ default: module.BlockedByPage })),
@@ -30,17 +35,6 @@ const profilePages = {
   'listed-on': lazy(() => import('../pages/profile/ListedOnPage').then((module) => ({ default: module.ListedOnPage }))),
 } satisfies Record<ProfileTabId, ComponentType>
 
-const enabledTabs = enabledProfileTabs()
-const defaultTab = enabledTabs[0]
-
-/** Sends a disabled section, including the profile index, to the same actor's first enabled section. */
-function DisabledProfileTab() {
-  const actor = useRouteActor()
-  if (!defaultTab) return <p>No profile sections are available.</p>
-  const destination = defaultTab.id === 'feed' ? profilePath(actor) : profileTabPath(actor, defaultTab.id)
-  return <Navigate to={destination} replace />
-}
-
 export const router = createBrowserRouter([
   {
     element: <AppLayout />,
@@ -48,6 +42,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage />, handle: { presentation: 'home' } satisfies RouteHandle },
       { path: 'faq', element: <FaqPage /> },
+      { path: 'label/:issuer', element: <LabelPage />, handle: { presentation: 'explorer' } satisfies RouteHandle },
       { path: 'list/:actor/:rkey', element: <ListPage />, handle: { presentation: 'explorer' } satisfies RouteHandle },
       {
         path: 'profile/:actor',
@@ -58,7 +53,7 @@ export const router = createBrowserRouter([
             const { id } = tab
             const handle = { profileTab: tab } satisfies RouteHandle
             const Component = profilePages[id]
-            const element = isProfileTabEnabled(id) ? <Component /> : <DisabledProfileTab />
+            const element = <Component />
             return id === 'feed' ? { index: true, element, id, handle } : { path: id, element, handle }
           }),
           { path: 'feed', element: <Navigate to=".." relative="path" replace /> },

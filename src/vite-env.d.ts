@@ -7,6 +7,7 @@ interface Window {
     readonly minListBlocking?: number | null
     readonly blockTargetDid: string | null
     readonly hiddenDids?: readonly string[]
+    readonly labelviewUrl?: string | null
     readonly disabledTabs?: readonly string[]
     readonly donateReminderDays?: number | null
   }

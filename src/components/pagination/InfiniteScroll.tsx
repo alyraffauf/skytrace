@@ -33,7 +33,7 @@ export function InfiniteScroll({ hasMore, loading, disabled = false, error, load
         </span>
       )}
       {error && (
-        <span role="alert" className="text-xs text-red-700 dark:text-red-400">
+        <span role="alert" className="text-xs text-zinc-600 dark:text-zinc-400">
           Couldn&apos;t load more.{' '}
           <button
             type="button"

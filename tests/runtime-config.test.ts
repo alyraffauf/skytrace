@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
-import { expect, it } from 'vitest'
+import { labelviewOrigin } from '../src/config/labelview'
+import { expect, it, vi } from 'vitest'
 import { did } from './actorFixtures'
 
 const entrypointPath = fileURLToPath(new URL('../container/15-runtime-config.envsh', import.meta.url))
@@ -16,14 +17,15 @@ const variableNames = [
   'SKYTRACE_DONATE_REMINDER_DAYS_VALUE',
   'SKYTRACE_DISABLED_TABS_VALUE',
   'SKYTRACE_LIST_TYPES_VALUE',
+  'SKYTRACE_LABELVIEW_URL_VALUE',
 ]
 
-function runtimeConfig(environment: Record<string, string>) {
+function runtimeConfig(environment: Record<string, string | undefined>) {
   const output = execFileSync(
     'sh',
     [
       '-c',
-      '. "$1"; printf "%s\\0" "$SKYTRACE_IGNORE_NO_UNAUTHENTICATED_VALUE" "$SKYTRACE_MIN_LIST_BLOCKING_VALUE" "$SKYTRACE_BLOCK_TARGET_DID_VALUE" "$SKYTRACE_HIDDEN_DIDS_VALUE" "$SKYTRACE_DONATE_REMINDER_DAYS_VALUE" "$SKYTRACE_DISABLED_TABS_VALUE" "$SKYTRACE_LIST_TYPES_VALUE"',
+      '. "$1"; printf "%s\\0" "$SKYTRACE_IGNORE_NO_UNAUTHENTICATED_VALUE" "$SKYTRACE_MIN_LIST_BLOCKING_VALUE" "$SKYTRACE_BLOCK_TARGET_DID_VALUE" "$SKYTRACE_HIDDEN_DIDS_VALUE" "$SKYTRACE_DONATE_REMINDER_DAYS_VALUE" "$SKYTRACE_DISABLED_TABS_VALUE" "$SKYTRACE_LIST_TYPES_VALUE" "$SKYTRACE_LABELVIEW_URL_VALUE"',
       'runtime-config-test',
       entrypointPath,
     ],
@@ -37,6 +39,7 @@ function runtimeConfig(environment: Record<string, string>) {
         SKYTRACE_DONATE_REMINDER_DAYS: '',
         SKYTRACE_DISABLED_TABS: '',
         SKYTRACE_LIST_TYPES: '',
+        SKYTRACE_LABELVIEW_URL: '',
         ...environment,
       },
       encoding: 'utf8',
@@ -61,6 +64,7 @@ it.each(['did:plc:example', 'did:web:example.com%3A8443:users:alice'])(
       donateReminderDays: null,
       disabledTabs: [],
       listTypes: null,
+      labelviewUrl: null,
     })
   },
 )
@@ -80,6 +84,7 @@ it.each([
     donateReminderDays: null,
     disabledTabs: [],
     listTypes: null,
+    labelviewUrl: null,
   })
 })
 
@@ -111,4 +116,27 @@ it.each([
   ['invalid,";alert(1)//', []],
 ])('serializes list type selection %j safely', (value, expected) => {
   expect(runtimeConfig({ SKYTRACE_LIST_TYPES: value })).toMatchObject({ listTypes: expected })
+})
+
+it.each([
+  ['http://[::1]:8080', 'http://[::1]:8080'],
+  ['https://labels.example:8443', 'https://labels.example:8443'],
+  ['https://labels.example";alert(1)//', null],
+])('serializes the labelview instance safely', (value, expected) => {
+  expect(runtimeConfig({ SKYTRACE_LABELVIEW_URL: value! })).toMatchObject({ labelviewUrl: expected })
+})
+
+it('uses the hosted index by default for static and container deployments', () => {
+  const context = { window: {} }
+  runInNewContext(readFileSync(new URL('../public/runtime-config.js', import.meta.url), 'utf8'), context)
+  vi.stubGlobal('window', context.window)
+  expect(labelviewOrigin()).toBe('https://labelview.cute.haus')
+  for (const [setting, expected] of [
+    [undefined, 'https://labelview.cute.haus'],
+    ['', undefined],
+    ['https://index.example', 'https://index.example'],
+  ]) {
+    vi.stubGlobal('window', { __SKYTRACE_CONFIG__: runtimeConfig({ SKYTRACE_LABELVIEW_URL: setting }) })
+    expect(labelviewOrigin()).toBe(expected)
+  }
 })

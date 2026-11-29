@@ -239,7 +239,7 @@ describe('profile block count configuration', () => {
         new QueryClient({ defaultOptions: { queries: { retry: false } } }),
       )
 
-      expect(await screen.findByText('Feed content')).toBeVisible()
+      expect(await screen.findByRole('navigation', { name: 'Profile sections' })).toBeVisible()
       if (blocking) expect(await screen.findByRole('link', { name: 'Blocked (1)' })).toBeVisible()
       else expect(screen.queryByRole('link', { name: /^Blocked( \(|$)/ })).not.toBeInTheDocument()
       if (blockedBy) expect(await screen.findByRole('link', { name: 'Blocked by (3)' })).toBeVisible()

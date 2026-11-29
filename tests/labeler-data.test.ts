@@ -25,7 +25,7 @@ it('loads labeler definitions through the shared record cache', async () => {
   const fetch = vi.fn(async () => jsonResponse(record))
   vi.stubGlobal('fetch', fetch)
 
-  await service.core.record(uri)
+  await expect(client.query(service.labelers.statusQueryOptions(did))).resolves.toBe(true)
   const definitions = await client.query(service.labelers.definitionsQueryOptions(did))
   expect(definitions).toMatchObject([
     {

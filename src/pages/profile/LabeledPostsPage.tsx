@@ -21,11 +21,22 @@ export function LabeledPostsPage() {
 
 function LabeledPostsQuery() {
   const { profile, service } = useOutletContext<ProfileOutletContext>()
-  const query = usePagedRecords<LabeledPost, LabeledPostsCursor>(
-    queryKeys.labeledPosts(profile.identity.did),
-    (cursor, signal) => service.labeledPosts.page(profile.identity, cursor, signal),
+  const index = service.labelview
+  const key = queryKeys.labeledPosts(profile.identity.did)
+  const query = usePagedRecords<LabeledPost, LabeledPostsCursor | string>(
+    index ? [...key, index.origin] : key,
+    (cursor, signal) =>
+      index
+        ? service.labeledPosts.indexedPage(
+            index,
+            profile.identity,
+            typeof cursor === 'string' ? cursor : undefined,
+            signal,
+          )
+        : service.labeledPosts.page(profile.identity, typeof cursor === 'object' ? cursor : undefined, signal),
   )
-  const items = mergeLabeledPosts(query.data?.pages.flatMap((page) => page.items) ?? [])
+  const loaded = query.data?.pages.flatMap((page) => page.items) ?? []
+  const items = mergeLabeledPosts(loaded)
   const isSearching = items.length === 0 && query.hasNextPage
   const showEmptyState = items.length === 0 && !query.hasNextPage
   return (
@@ -40,7 +51,7 @@ function LabeledPostsQuery() {
           <ResolvedLabeledPostRows items={items} service={service} />
         </RecordList>
       )}
-      {showEmptyState && <EmptyState title="No labeled posts found" />}
+      {showEmptyState && <EmptyState title={index ? 'No indexed labeled posts found' : 'No labeled posts found'} />}
     </PagedQueryView>
   )
 }

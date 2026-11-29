@@ -90,7 +90,7 @@ it('pauses pagination during refresh, retains cached labels after failure, and r
   expect(load.mock.calls.map((call) => call[1])).toEqual([undefined, undefined])
 })
 
-it('keeps the detailed initial error and loading announcement', async () => {
+it('announces loading and shows the shared initial error for account labels', async () => {
   const { load, mount } = setup({ cached: false })
   let reject!: (error: Error) => void
   load.mockImplementation(
@@ -102,7 +102,8 @@ it('keeps the detailed initial error and loading announcement', async () => {
   mount()
   expect(screen.getByRole('status')).toHaveTextContent('Loading public records')
   await act(async () => reject(new Error('Label service explanation')))
-  expect(await screen.findByText('Label service explanation')).toBeVisible()
+  expect(await screen.findByRole('heading', { name: "Couldn't load account labels" })).toBeVisible()
+  expect(screen.getByText('Try again in a moment.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
   expect(screen.queryByText('No account labels found')).not.toBeInTheDocument()
 })

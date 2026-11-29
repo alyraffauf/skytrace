@@ -1,3 +1,5 @@
+import { labelviewOrigin } from '../config/labelview'
+import { LabelviewClient } from './api/labelview'
 import { PostDataService } from './posts/postData'
 import { LabeledPostsDataService } from './posts/labeledPostsData'
 import { ActorDataService } from './actors/actorData'
@@ -13,6 +15,7 @@ import { PublicDataCore } from './publicDataCore'
 import { ProfileVisibilityService } from './actors/profileVisibility'
 
 export class PublicDataService {
+  readonly labelview?: LabelviewClient
   readonly posts: PostDataService
   readonly labeledPosts: LabeledPostsDataService
   readonly actors: ActorDataService
@@ -26,6 +29,8 @@ export class PublicDataService {
   readonly profileVisibility: ProfileVisibilityService
 
   constructor(queryClient: QueryClient, requestTimeoutMs = 15_000) {
+    const origin = labelviewOrigin()
+    if (origin) this.labelview = new LabelviewClient(origin, requestTimeoutMs)
     const sharedRequests = new SharedQueryRequests(queryClient, requestTimeoutMs)
     const context = { queryClient, sharedRequests, requestTimeoutMs }
     this.core = new PublicDataCore(sharedRequests)

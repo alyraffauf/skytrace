@@ -22,6 +22,7 @@ export function LabelRow({ label, displayName }: { label: LabelHistoryEvent | Un
       <div className="min-w-0">
         <div className="flex min-w-0 items-baseline gap-2">
           <LabelValue
+            issuer={label.sourceDid}
             value={label.value}
             displayName={displayName}
             className="min-w-0 break-words text-sm font-semibold leading-4 text-zinc-950 dark:text-zinc-100"

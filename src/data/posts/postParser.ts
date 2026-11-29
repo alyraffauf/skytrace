@@ -33,6 +33,7 @@ export function decodePostRecord(record: RawRecord): Omit<FeedPost, 'repositoryP
       : undefined
   return {
     kind: 'post',
+    cid: record.cid,
     uri: record.uri,
     author: actorReference(uri.repo),
     createdAt: value.createdAt,

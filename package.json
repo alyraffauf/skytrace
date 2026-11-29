@@ -16,7 +16,8 @@
     "generate:icons": "bun run scripts/generate-icons.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "bun run lint && bun run format:check && bun run test && bun run build"
+    "check": "bun run lint && bun run format:check && bun run test && bun run build",
+    "generate:labelview": "sh scripts/generate-labelview.sh"
   },
   "dependencies": {
     "@atcute/atproto": "^4.0.4",
@@ -41,6 +42,7 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
+    "@atcute/lex-cli": "3.3.0",
     "@babel/core": "^7.29.7",
     "@resvg/resvg-js": "^2.6.2",
     "@rolldown/plugin-babel": "^0.2.4",

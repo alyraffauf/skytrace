@@ -1,19 +1,21 @@
 import { useActiveProfileTabScroll } from './useActiveProfileTabScroll'
 import { NavLink, useLocation } from 'react-router-dom'
 import { profilePath, profileTabPath } from '../../routes/paths'
-import { enabledProfileTabs } from '../../routes/profileTabs'
+import { visibleProfileTabs } from '../../routes/profileTabs'
 
 export function ProfileTabsNav({
   actor,
+  isLabeler,
   blockedCount,
   blockedByCount,
 }: {
   actor: string
+  isLabeler?: boolean
   blockedCount?: number
   blockedByCount?: number
 }) {
   const location = useLocation()
-  const tabListRef = useActiveProfileTabScroll({ pathname: location.pathname, blockedCount, blockedByCount })
+  const tabListRef = useActiveProfileTabScroll({ pathname: location.pathname, isLabeler, blockedCount, blockedByCount })
 
   return (
     <nav
@@ -21,7 +23,7 @@ export function ProfileTabsNav({
       className="sticky top-12 z-30 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"
     >
       <div ref={tabListRef} className="tabs-scroll flex gap-6 overflow-x-auto px-4 sm:px-6 lg:px-7">
-        {enabledProfileTabs().map(({ id, label }) => {
+        {visibleProfileTabs(isLabeler).map(({ id, label }) => {
           const count = id === 'blocking' ? blockedCount : id === 'blocked-by' ? blockedByCount : undefined
           return (
             <NavLink

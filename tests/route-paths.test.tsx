@@ -133,8 +133,11 @@ describe('profile feed alias', () => {
 describe('disabled profile sections', () => {
   const actor = 'did:web:example.com:user%2Fname'
 
-  async function renderProfileRoute(disabledTabs: string[], pathname: string) {
-    vi.stubGlobal('__SKYTRACE_CONFIG__', { disabledTabs })
+  async function renderProfileRoute(disabledTabs: string[], pathname: string, isLabeler?: boolean | 'pending') {
+    vi.stubGlobal('__SKYTRACE_CONFIG__', {
+      disabledTabs,
+      labelviewUrl: isLabeler === undefined ? null : 'https://labels.example',
+    })
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise(() => undefined)),
@@ -146,6 +149,7 @@ describe('disabled profile sections', () => {
       visible: true,
       profile: { ...profile, identity: actorIdentity },
     })
+    if (typeof isLabeler === 'boolean') client.setQueryData(queryKeys.labelerStatus(actor), isLabeler)
     vi.resetModules()
     const { router } = await import('../src/routes/router')
     router.dispose()
@@ -159,34 +163,67 @@ describe('disabled profile sections', () => {
       view.unmount()
       memoryRouter.dispose()
     })
-    return memoryRouter
+    return { router: memoryRouter, client }
   }
 
   it.each([
     ['profile index', profilePath(actor)],
     ['feed alias', `${profilePath(actor)}/feed`],
   ])('keeps the actor when the disabled Feed is opened through the %s', async (_entry, pathname) => {
-    const memoryRouter = await renderProfileRoute(['feed'], pathname)
+    const { router: memoryRouter } = await renderProfileRoute(['feed'], pathname)
 
     await waitFor(() => expect(memoryRouter.state.location.pathname).toBe(profileTabPath(actor, 'labels')))
     await waitFor(() => expect(document.title).toBe(`@${identity.handle} — Account labels — SkyTrace`))
   })
 
   it('sends a disabled named section to the same actor first enabled section', async () => {
-    const memoryRouter = await renderProfileRoute(['feed', 'labels'], profileTabPath(actor, 'labels'))
+    const { router: memoryRouter } = await renderProfileRoute(['feed', 'labels'], profileTabPath(actor, 'labels'))
 
     await waitFor(() => expect(memoryRouter.state.location.pathname).toBe(profileTabPath(actor, 'labeled-posts')))
   })
 
   it('sends a disabled named section back to the same actor enabled Feed', async () => {
-    const memoryRouter = await renderProfileRoute(['labels'], profileTabPath(actor, 'labels'))
+    const { router: memoryRouter } = await renderProfileRoute(['labels'], profileTabPath(actor, 'labels'))
 
     await waitFor(() => expect(memoryRouter.state.location.pathname).toBe(profilePath(actor)))
     await waitFor(() => expect(document.title).toBe(`@${identity.handle} — Feed — SkyTrace`))
   })
 
+  it('hides the activity tab and redirects its deep link when labelview is disabled', async () => {
+    const { router } = await renderProfileRoute([], profileTabPath(actor, 'labeling-activity'))
+    await waitFor(() => expect(router.state.location.pathname).toBe(profilePath(actor)))
+    expect(screen.queryByRole('link', { name: 'Labeling activity' })).toBeNull()
+    for (const [input] of vi.mocked(fetch).mock.calls)
+      expect(String(input)).not.toMatch(/labelview|app.bsky.labeler.service/)
+  })
+
+  it('opens Label catalog independently when Labeling activity is disabled', async () => {
+    const pathname = profileTabPath(actor, 'label-values')
+    const { router } = await renderProfileRoute(['labeling-activity'], pathname, true)
+    expect(await screen.findByRole('link', { name: 'Label catalog' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Labeling activity' })).toBeNull()
+    expect(router.state.location.pathname).toBe(pathname)
+  })
+
+  it('waits for labeler status before redirecting to the first available section', async () => {
+    const pathname = profilePath(actor)
+    const { router, client } = await renderProfileRoute(['feed', 'labels', 'labeled-posts'], pathname, 'pending')
+    expect(router.state.location.pathname).toBe(pathname)
+
+    client.setQueryData(queryKeys.labelerStatus(actor), true)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(profileTabPath(actor, 'labeling-activity')))
+  })
+
+  it('has no available section for a regular account when only activity is enabled', async () => {
+    const tabs = PROFILE_TABS.filter((tab) => tab.id !== 'labeling-activity').map((tab) => tab.id)
+    const { router } = await renderProfileRoute(tabs, profilePath(actor), false)
+    expect(await screen.findByText('No profile sections are available.')).toBeVisible()
+    expect(router.state.location.pathname).toBe(profilePath(actor))
+  })
+
   it('explains that no sections are available when every section is disabled', async () => {
-    const memoryRouter = await renderProfileRoute(
+    const { router: memoryRouter } = await renderProfileRoute(
       PROFILE_TABS.map((tab) => tab.id),
       profilePath(actor),
     )

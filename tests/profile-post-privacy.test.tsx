@@ -57,7 +57,7 @@ describe('profile post privacy', () => {
   it('loads both post tabs when the runtime override is enabled', async () => {
     vi.stubGlobal('__SKYTRACE_CONFIG__', { ignoreNoUnauthenticated: true })
     const feed = vi.spyOn(FeedDataService.prototype, 'feed').mockResolvedValue({ items: [] })
-    const labeledPosts = vi.spyOn(LabeledPostsDataService.prototype, 'page').mockResolvedValue({ items: [] })
+    const labeledPosts = vi.spyOn(LabeledPostsDataService.prototype, 'indexedPage').mockResolvedValue({ items: [] })
 
     const feedView = renderProfileTab(<FeedPage />, restrictedProfile)
     expect(await screen.findByRole('heading', { name: 'No posts or reposts found' })).toBeVisible()
@@ -65,7 +65,7 @@ describe('profile post privacy', () => {
     feedView.unmount()
 
     renderProfileTab(<LabeledPostsPage />, restrictedProfile)
-    expect(await screen.findByRole('heading', { name: 'No labeled posts found' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'No indexed labeled posts found' })).toBeVisible()
     expect(labeledPosts).toHaveBeenCalledOnce()
   })
 })

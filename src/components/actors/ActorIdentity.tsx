@@ -22,14 +22,21 @@ const actorAvatarSizeClass: Record<ActorAvatarSize, string> = {
   profile: 'size-20',
 }
 
-export function ActorIdentityText({ profile }: { profile: ActorProfile }) {
+export function ActorIdentityText({ profile, compact = false }: { profile: ActorProfile; compact?: boolean }) {
   const handle = actorHandle(profile.identity)
   return (
-    <Link to={profilePath(profile.identity.did)} className="group/actor min-w-0 rounded-sm flex items-baseline gap-2">
-      <p className="truncate text-sm font-semibold tracking-[-0.01em] text-zinc-950 dark:text-zinc-100">
+    <Link
+      to={profilePath(profile.identity.did)}
+      className={`group/actor flex min-w-0 items-baseline rounded-sm ${compact ? 'gap-1.5 text-xs leading-4' : 'gap-2 text-sm'}`}
+    >
+      <p
+        className={`truncate tracking-[-0.01em] text-zinc-950 dark:text-zinc-100 ${compact ? 'font-medium' : 'font-semibold'}`}
+      >
         {actorLabel(profile)}
       </p>
-      <p className="truncate text-xs text-zinc-500 group-hover/actor:text-violet-700 dark:text-zinc-400 dark:group-hover/actor:text-violet-300 sm:text-sm">
+      <p
+        className={`truncate text-zinc-500 group-hover/actor:text-violet-700 dark:text-zinc-400 dark:group-hover/actor:text-violet-300 ${compact ? '' : 'text-xs sm:text-sm'}`}
+      >
         {handle}
       </p>
     </Link>

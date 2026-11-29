@@ -3,19 +3,29 @@ import { useActorProfile } from '../../hooks/useActorProfile'
 import { RecordLinksMenu } from './RecordLinksMenu'
 import { formatDate } from '../../lib/dates'
 import { socialProfilePath } from '../../lib/links'
-import type { RelationshipEntry, UnavailableItem } from '../../types'
+import type { ActorReference, RelationshipEntry, UnavailableItem } from '../../types'
 import { compactRowClassName, UnavailableRow } from './RecordList'
 
 export function RelationshipRow({ entry }: { entry: RelationshipEntry | UnavailableItem }) {
   if (entry.kind === 'unavailable') {
     return <UnavailableRow reason={entry.reason} />
   }
-  return <RelationshipRowContent entry={entry} />
+  return <ActorRecordRow reference={entry.actor} recordUri={entry.id} createdAt={entry.createdAt} />
 }
 
-function RelationshipRowContent({ entry }: { entry: RelationshipEntry }) {
-  const actor = useActorProfile(entry.actor.did).data ?? entry.actor
-  const date = formatDate(entry.createdAt)
+export function ActorRecordRow({
+  reference,
+  recordUri,
+  createdAt,
+  status,
+}: {
+  reference: ActorReference
+  recordUri: string
+  createdAt?: string
+  status?: string
+}) {
+  const actor = useActorProfile(reference.did).data ?? reference
+  const date = formatDate(createdAt)
   const did = actor.kind === 'actorReference' ? actor.did : actor.identity.did
   return (
     <article
@@ -24,11 +34,12 @@ function RelationshipRowContent({ entry }: { entry: RelationshipEntry }) {
       <ActorAvatar actor={actor} size="row" decorative />
       <ActorHandle actor={actor} />
       <p className="col-start-2 row-start-2 truncate text-xs text-zinc-500 dark:text-zinc-400 sm:col-start-3 sm:row-start-1 sm:text-right">
+        {status && <span className="mr-2 capitalize">{status}</span>}
         {date ?? 'Date unknown'}
       </p>
       <div className="col-start-3 row-span-2 row-start-1 sm:col-start-4 sm:row-span-1">
         <RecordLinksMenu
-          recordUri={entry.id}
+          recordUri={recordUri}
           socialPath={socialProfilePath(did)}
           label={actor.kind === 'actorReference' ? actor.did : actorLabel(actor)}
         />

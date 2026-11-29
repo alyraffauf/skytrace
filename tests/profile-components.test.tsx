@@ -146,6 +146,8 @@ it('updates the browser title between profile tabs and restores it on the homepa
     vi.fn(() => new Promise(() => {})),
   )
   const client = createTestQueryClient()
+  vi.stubGlobal('__SKYTRACE_CONFIG__', { labelviewUrl: 'https://example.net' })
+  client.setQueryData(queryKeys.labelerStatus('did:plc:example'), true)
   client.setQueryData(queryKeys.profileView('example.com'), {
     kind: 'actorProfile',
     identity: { kind: 'actorIdentity', did: 'did:plc:example', handle: 'example.com', pds: 'https://pds.example' },
@@ -182,8 +184,9 @@ it('updates the browser title between profile tabs and restores it on the homepa
   expect(screen.getByRole('link', { name: 'SkyTrace' })).toBeVisible()
   expect(screen.getByRole('combobox')).toHaveAttribute('id', 'header-actor-search')
   for (const tab of PROFILE_TABS.slice(1)) {
-    fireEvent.click(screen.getByRole('link', { name: tab.label }))
-    expect(document.title).toBe(`@example.com — ${tab.label} — SkyTrace`)
+    const label = tab.label
+    fireEvent.click(screen.getByRole('link', { name: label }))
+    expect(document.title).toBe(`@example.com — ${label} — SkyTrace`)
   }
   await act(() => router.navigate('/faq'))
   expect(screen.getByRole('link', { name: 'SkyTrace' })).toBeVisible()

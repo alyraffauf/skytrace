@@ -2,10 +2,12 @@ import { useEffect, useRef } from 'react'
 
 export function useActiveProfileTabScroll({
   pathname,
+  isLabeler,
   blockedCount,
   blockedByCount,
 }: {
   pathname: string
+  isLabeler?: boolean
   blockedCount?: number
   blockedByCount?: number
 }) {
@@ -22,7 +24,7 @@ export function useActiveProfileTabScroll({
         left: left - (tabList.clientWidth - activeTab.offsetWidth) / 2,
       })
     }
-  }, [blockedByCount, blockedCount, pathname])
+  }, [blockedByCount, blockedCount, pathname, isLabeler])
 
   return tabListRef
 }

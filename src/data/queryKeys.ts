@@ -56,6 +56,7 @@ export const queryKeys = {
     limit?: number
     did?: string
   }) => ['backlinks', subject, source, cursor ?? null, limit ?? null, did ?? null] as const,
+  labelerStatus: (did?: string) => ['labelerStatus', did ?? null] as const,
   labelerEndpoint: (did: string) => ['labelerEndpoint', did] as const,
   labelDefinitions: (did: string) => ['labelDefinitions', did] as const,
   labels: (options: LabelRequestOptions) => ['labelRecords', ...labelRequestIdentity(options)] as const,

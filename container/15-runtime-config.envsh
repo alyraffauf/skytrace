@@ -6,6 +6,18 @@ else
   export SKYTRACE_IGNORE_NO_UNAUTHENTICATED_VALUE=false
 fi
 
+# An omitted setting inherits the app default. An explicit empty string disables the index.
+if [ "${SKYTRACE_LABELVIEW_URL+x}" != x ]; then
+  export SKYTRACE_LABELVIEW_URL_VALUE=undefined
+else
+  # Only embed URL characters that are safe in a quoted JavaScript string.
+  case "${SKYTRACE_LABELVIEW_URL:-}" in
+    *[!][a-zA-Z0-9.:/_-]*|'') export SKYTRACE_LABELVIEW_URL_VALUE=null ;;
+    http://*|https://*) export SKYTRACE_LABELVIEW_URL_VALUE="\"${SKYTRACE_LABELVIEW_URL}\"" ;;
+    *) export SKYTRACE_LABELVIEW_URL_VALUE=null ;;
+  esac
+fi
+
 is_valid_did() {
   case "$1" in
     *[!A-Za-z0-9._:%-]*) return 1 ;;

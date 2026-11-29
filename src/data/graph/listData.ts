@@ -69,6 +69,7 @@ export class ListDataService {
     if (!parts || !value) return unavailable(record.uri, 'This list definition is malformed or unavailable.')
     return {
       kind: 'list',
+      cid: record.cid,
       uri: record.uri,
       name: value.name,
       description: value.description,

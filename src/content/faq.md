@@ -24,6 +24,8 @@ Bluesky explains how independent labelers work in [its guide to stackable modera
 
 When you visit SkyTrace, your browser requests data directly from public services on the AT Protocol. Posts, owned lists, and outgoing blocks come from the account's hosting server. The contents of lists, posts, etc. come directly from the server that hosts that account.
 
+By default, your browser queries labelview.cute.haus for account, post, and list labels. Site operators can choose another index or disable indexed lookups. Labeler profiles also show the events and label values that labelview has recorded. The index can have gaps while it imports older events or when those events are no longer available.
+
 ## Does SkyTrace keep a copy of my data?
 
 SkyTrace does not run a content index or archive. Data is fetched as needed. It keeps fetched records in a temporary cache to avoid repeating requests. SkyTrace does not save those records to a database or browser storage.
