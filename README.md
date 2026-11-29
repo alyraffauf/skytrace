@@ -2,7 +2,7 @@
 
 Browse public Bluesky records by handle, DID, or `bsky.app` profile URL. SkyTrace shows posts, labels, blocks, lists, and account history without a login.
 
-The app is a static React frontend. Your browser contacts account PDS hosts and [AT Protocol services](src/config/serviceUrls.ts) directly.
+The app is a static React frontend. Your browser contacts account PDS hosts and [AT Protocol services](docs/external-apis.md) directly.
 
 ## Run locally
 
