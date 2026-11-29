@@ -115,10 +115,21 @@ function Recipients({
                 subjectCid={target.subjectCid}
                 service={service}
                 footer={
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Latest label activity{' '}
-                    <time dateTime={target.latestActivityAt}>{formatDateTime(target.latestActivityAt)}</time>
-                  </p>
+                  isDid(target.subject) ? (
+                    isProfileTabEnabled('labels') && (
+                      <Link
+                        className="mt-1 inline-block text-xs text-violet-700 hover:underline dark:text-violet-300"
+                        to={profileTabPath(target.subject, 'labels')}
+                      >
+                        Account label history
+                      </Link>
+                    )
+                  ) : (
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      Label applied{' '}
+                      <time dateTime={target.latestActivityAt}>{formatDateTime(target.latestActivityAt)}</time>
+                    </p>
+                  )
                 }
               />
             ))}
