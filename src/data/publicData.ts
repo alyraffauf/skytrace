@@ -9,8 +9,6 @@ import { FeedDataService } from './posts/feedData'
 import { BlockDataService } from './graph/blockData'
 import { ListDataService } from './graph/listData'
 import { LabelerDataService } from './labels/labelerData'
-import { LabelHistoryDataService } from './labels/labelHistoryData'
-import { SubjectLabelsDataService } from './labels/subjectLabelsData'
 import { PublicDataCore } from './publicDataCore'
 import { ProfileVisibilityService } from './actors/profileVisibility'
 
@@ -23,8 +21,6 @@ export class PublicDataService {
   readonly blocks: BlockDataService
   readonly lists: ListDataService
   readonly labelers: LabelerDataService
-  readonly labelHistory: LabelHistoryDataService
-  readonly subjectLabels: SubjectLabelsDataService
   readonly feed: FeedDataService
   readonly profileVisibility: ProfileVisibilityService
 
@@ -38,12 +34,10 @@ export class PublicDataService {
     this.blocks = new BlockDataService(this.core, context)
     this.lists = new ListDataService(this.core, context)
     this.profileVisibility = new ProfileVisibilityService(this.actors, this.blocks)
-    this.labelers = new LabelerDataService(this.core, sharedRequests)
-    this.labelHistory = new LabelHistoryDataService(this.core, this.labelers)
-    this.subjectLabels = new SubjectLabelsDataService(this.core)
+    this.labelers = new LabelerDataService(this.core)
     this.posts = new PostDataService(this.core, this.actors)
     this.feed = new FeedDataService(this.core, this.posts)
-    this.labeledPosts = new LabeledPostsDataService(this.core, this.posts, this.subjectLabels)
+    this.labeledPosts = new LabeledPostsDataService(this.core, this.posts)
   }
 }
 

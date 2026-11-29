@@ -50,21 +50,3 @@ it.each([
 
   await expect(client.query(service.labelers.definitionsQueryOptions(did))).resolves.toEqual([])
 })
-
-it.each([
-  ['HTTPS://LABELS.EXAMPLE:443/', 'https://labels.example'],
-  ['https://labels.example:8443/', 'https://labels.example:8443'],
-])('normalizes labeler endpoint %s and caches its result', async (endpoint, expected) => {
-  const service = publicDataServiceFor(createTestQueryClient())
-  const fetch = vi.fn(async () =>
-    jsonResponse({
-      id: did,
-      service: [{ id: '#atproto_labeler', type: 'AtprotoLabeler', serviceEndpoint: endpoint }],
-    }),
-  )
-  vi.stubGlobal('fetch', fetch)
-
-  await expect(service.labelers.endpoint(did)).resolves.toBe(expected)
-  await expect(service.labelers.endpoint(did)).resolves.toBe(expected)
-  expect(fetch).toHaveBeenCalledOnce()
-})

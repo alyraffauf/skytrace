@@ -1,6 +1,6 @@
 import { LabeledPostsDataService } from '../src/data/posts/labeledPostsData'
 import { FeedDataService } from '../src/data/posts/feedData'
-import { LabelHistoryDataService } from '../src/data/labels/labelHistoryData'
+import { LabelviewClient } from '../src/data/api/labelview'
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { profileFromRecord } from '../src/data/actors/profileParser'
@@ -32,7 +32,7 @@ describe('profile post privacy', () => {
       },
     })
     const feed = vi.spyOn(FeedDataService.prototype, 'feed')
-    const labeledPosts = vi.spyOn(LabeledPostsDataService.prototype, 'page')
+    const labeledPosts = vi.spyOn(LabeledPostsDataService.prototype, 'indexedPage')
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
@@ -46,11 +46,11 @@ describe('profile post privacy', () => {
   })
 
   it('keeps Account labels available for the same profile', async () => {
-    const labels = vi.spyOn(LabelHistoryDataService.prototype, 'page').mockResolvedValue({ items: [] })
+    const labels = vi.spyOn(LabelviewClient.prototype, 'subjectEvents').mockResolvedValue({ items: [] })
 
     renderProfileTab(<AccountLabelsPage />, restrictedProfile)
 
-    expect(await screen.findByRole('heading', { name: 'No account labels found' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'No indexed account labels found' })).toBeVisible()
     expect(labels).toHaveBeenCalledOnce()
   })
 

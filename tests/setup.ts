@@ -4,7 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 
 // jsdom has no layout observers or element scrolling.
 beforeEach(() => {
-  vi.stubGlobal('__SKYTRACE_CONFIG__', { labelviewUrl: null })
+  vi.stubGlobal('__SKYTRACE_CONFIG__', {})
   if (typeof HTMLElement === 'undefined') return
   vi.stubGlobal(
     'ResizeObserver',

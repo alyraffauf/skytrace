@@ -129,7 +129,6 @@ export type FeedItem = FeedPost | FeedRepost | UnavailableItem
 export type Page<T, TCursor = string> = {
   items: T[]
   cursor?: TCursor
-  issues?: string[]
 }
 
 export type RawRecord = {

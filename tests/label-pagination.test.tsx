@@ -1,34 +1,29 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
-import { LabelHistoryDataService } from '../src/data/labels/labelHistoryData'
-import { profile } from './actorFixtures'
-import { renderProfileTab } from './profileTestUtils'
 import { AccountLabelsPage } from '../src/pages/profile/AccountLabelsPage'
 import { PublicDataService } from '../src/data/publicData'
 import { queryKeys } from '../src/data/queryKeys'
-import type { LabelPagingState } from '../src/data/labels/labelPaging'
 import type { LabelEvent } from '../src/types'
 import { createTestQueryClient } from './testUtils'
 
 const did = 'did:plc:ewvi7nxzyoun6zhxrhs64oiz'
-const key = queryKeys.profileTab(did, 'labels')
-const cursor: LabelPagingState = {
-  kind: 'labels',
-  did,
-  appViewDone: true,
-  providers: [],
-}
+const key = [...queryKeys.profileTab(did, 'labels'), 'https://labelview.cute.haus']
+const cursor = 'next'
 const cached = { kind: 'unavailable' as const, id: 'cached', reason: 'Cached label row' }
 
-function setup(options: { cached?: boolean; issues?: string[] } = { cached: true }) {
+function setup(options: { cached?: boolean } = { cached: true }) {
   const client = createTestQueryClient()
   const service = new PublicDataService(client)
-  const observers = new Set<object>()
+  const observers = new Set<{ intersect(): void }>()
   vi.stubGlobal(
     'IntersectionObserver',
     class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      intersect() {
+        this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+      }
       observe() {
         observers.add(this)
       }
@@ -41,11 +36,11 @@ function setup(options: { cached?: boolean; issues?: string[] } = { cached: true
     client.setQueryData(key, {
       pages: [
         { items: [cached], cursor },
-        { items: [], cursor, issues: options.issues },
+        { items: [], cursor },
       ],
       pageParams: [undefined, cursor],
     })
-  const load = vi.spyOn(service.labelHistory, 'page')
+  const load = vi.spyOn(service.labelview!, 'subjectEvents')
   function mount() {
     render(
       <QueryClientProvider client={client}>
@@ -108,21 +103,8 @@ it('announces loading and shows the shared initial error for account labels', as
   expect(screen.queryByText('No account labels found')).not.toBeInTheDocument()
 })
 
-it('pauses for source issues and retries the next page with its cursor', async () => {
-  const { load, mount, observers } = setup({ cached: true, issues: ['did:plc:provider'] })
-  load.mockResolvedValue({ items: [{ kind: 'unavailable', id: 'recovered', reason: 'Recovered source' }] })
-  mount()
-  expect(screen.getByText('1 source unavailable')).toBeVisible()
-  expect(observers.size).toBe(0)
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-  expect(await screen.findByText('Recovered source')).toBeVisible()
-  expect(screen.queryByText('1 source unavailable')).not.toBeInTheDocument()
-  expect(load).toHaveBeenCalledTimes(1)
-  expect(load.mock.calls[0][1]).toEqual(cursor)
-})
-
 it('orders mixed pages and shows one row for repeated labels and unavailable records', async () => {
-  const { client, load, mount } = setup({ cached: false })
+  const { client, load, mount, observers } = setup({ cached: false })
   const sourceDid = 'did:plc:ar7c4by46qjdydhdevvrndac'
   client.setQueryData(queryKeys.labelDefinitions(sourceDid), [])
   client.setQueryData(queryKeys.profileView(sourceDid), {
@@ -142,9 +124,13 @@ it('orders mixed pages and shows one row for repeated labels and unavailable rec
   const newer = { ...event, id: 'newer', value: 'newer-label', createdAt: '2026-02-01T00:00:00Z' }
   const older = { ...event, id: 'older', value: 'older-label', createdAt: '2025-12-01T00:00:00Z' }
   load
-    .mockResolvedValueOnce({ items: [cached, event, newer], cursor })
+    .mockResolvedValueOnce({ items: [newer, event, cached], cursor })
     .mockResolvedValueOnce({ items: [older, event, cached] })
   mount()
+  await waitFor(() => expect(observers.size).toBe(1))
+  act(() => {
+    for (const observer of observers) observer.intersect()
+  })
   await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(client.getQueryData<{ pages: unknown[] }>(key)?.pages).toHaveLength(2))
   expect(screen.getAllByText('shared-label')).toHaveLength(1)
@@ -156,53 +142,4 @@ it('orders mixed pages and shows one row for repeated labels and unavailable rec
   expect(
     rows[2].compareDocumentPosition(screen.getByText('Cached label row')) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
-})
-
-describe('account label eager pagination', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    )
-  })
-  it('stops eager pagination after a delayed failure and recovers only on Retry', async () => {
-    let rejectPage!: (error: Error) => void
-    const cursor = {
-      kind: 'labels' as const,
-      did,
-      appViewDone: false,
-      providers: [],
-    }
-    const labels = vi
-      .spyOn(LabelHistoryDataService.prototype, 'page')
-      .mockResolvedValueOnce({
-        items: [{ kind: 'unavailable', id: 'loaded', reason: 'Previously loaded label' }],
-        cursor,
-      })
-      .mockImplementationOnce(
-        () =>
-          new Promise((_resolve, reject) => {
-            rejectPage = reject
-          }),
-      )
-      .mockResolvedValue({ items: [{ kind: 'unavailable', id: 'recovered', reason: 'Recovered label' }] })
-    renderProfileTab(<AccountLabelsPage />, profile)
-    await waitFor(() => expect(labels).toHaveBeenCalledTimes(2))
-    expect(screen.getByText('Previously loaded label')).toBeVisible()
-    await act(async () => {
-      rejectPage(new Error('Relay unavailable'))
-    })
-    const retry = await screen.findByRole('button', { name: 'Retry' })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30))
-    })
-    expect(labels).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Previously loaded label')).toBeVisible()
-    fireEvent.click(retry)
-    expect(await screen.findByText('Recovered label')).toBeVisible()
-    expect(labels).toHaveBeenCalledTimes(3)
-  })
 })

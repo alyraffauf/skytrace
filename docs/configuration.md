@@ -17,6 +17,8 @@ SkyTrace reads its settings from `runtime-config.js`, a file created at startup 
 
 To use another index, set `SKYTRACE_LABELVIEW_URL` in the container or `labelviewUrl` in the static host’s `runtime-config.js`. Use the service origin without a path, query, or fragment. The labelview service must allow browser requests from the SkyTrace origin and serve the methods in [the labelview bindings](../src/lexicons/labelview/index.ts).
 
+Disabling labelview hides all four label tabs and list-label sections.
+
 **Account labels** shows events on the account DID and its profile record. **Labeled posts** loads posts from the account's host and sorts the loaded results by post creation time. Labeler profiles gain **Labeling activity** and **Label catalog**, and clicking a linked label opens its active recipients. Empty results reflect the labelview instance's recorded history and backfill progress.
 
 Set `SKYTRACE_LIST_TYPES=starter-pack,moderation,curation` to choose which list types appear on Lists and Listed On. For example, `SKYTRACE_LIST_TYPES=moderation` shows only moderation lists. On static hosts, set `listTypes: ['moderation']` in `runtime-config.js`.

@@ -1,9 +1,8 @@
-import type { LabelEvent, Page, RawRecord, RepositoryRecord, UnavailableItem } from '../types'
+import type { Page, RawRecord, RepositoryRecord } from '../types'
 import { throwIfAborted } from '../lib/abort'
 import { CACHE_TTL_MS } from './runtime/cachePolicy'
 import { getBacklinks } from './api/backlinks'
 import { getRecordByUri, listRecords } from './api/repository'
-import { queryLabels } from './api/labels'
 import { queryKeys } from './queryKeys'
 import type { SharedQueryRequests } from './runtime/sharedQueryRequests'
 import { PublicDataValidationError } from './validationError'
@@ -62,25 +61,11 @@ export class PublicDataCore {
     })
   }
 
-  async labelRecords(
-    options: Parameters<typeof queryLabels>[0] & { repeatedCursorPolicy?: 'return-page' },
-  ): Promise<Page<LabelEvent | UnavailableItem>> {
-    return this.cachedPage({
-      key: queryKeys.labels(options),
-      cursor: options.cursor,
-      signal: options.signal,
-      load: (signal) => queryLabels({ ...options, signal }),
-      repeatedCursorError: 'The label service repeated a pagination cursor.',
-      repeatedCursorPolicy: options.repeatedCursorPolicy,
-    })
-  }
-
   private async cachedPage<T>(options: {
     key: readonly unknown[]
     cursor?: string
     signal?: AbortSignal
     load: (signal: AbortSignal) => Promise<Page<T>>
-    repeatedCursorPolicy?: 'return-page'
     repeatedCursorError: string
   }): Promise<Page<T>> {
     const page = await this.sharedRequests.query({
@@ -90,7 +75,7 @@ export class PublicDataCore {
       consumerSignal: options.signal,
     })
     throwIfAborted(options.signal)
-    if (options.repeatedCursorPolicy !== 'return-page' && options.cursor && page.cursor === options.cursor) {
+    if (options.cursor && page.cursor === options.cursor) {
       throw new PublicDataValidationError(options.repeatedCursorError)
     }
     return page

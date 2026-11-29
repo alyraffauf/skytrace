@@ -170,14 +170,18 @@ describe('disabled profile sections', () => {
     ['profile index', profilePath(actor)],
     ['feed alias', `${profilePath(actor)}/feed`],
   ])('keeps the actor when the disabled Feed is opened through the %s', async (_entry, pathname) => {
-    const { router: memoryRouter } = await renderProfileRoute(['feed'], pathname)
+    const { router: memoryRouter } = await renderProfileRoute(['feed'], pathname, false)
 
     await waitFor(() => expect(memoryRouter.state.location.pathname).toBe(profileTabPath(actor, 'labels')))
     await waitFor(() => expect(document.title).toBe(`@${identity.handle} — Account labels — SkyTrace`))
   })
 
   it('sends a disabled named section to the same actor first enabled section', async () => {
-    const { router: memoryRouter } = await renderProfileRoute(['feed', 'labels'], profileTabPath(actor, 'labels'))
+    const { router: memoryRouter } = await renderProfileRoute(
+      ['feed', 'labels'],
+      profileTabPath(actor, 'labels'),
+      false,
+    )
 
     await waitFor(() => expect(memoryRouter.state.location.pathname).toBe(profileTabPath(actor, 'labeled-posts')))
   })
@@ -189,13 +193,16 @@ describe('disabled profile sections', () => {
     await waitFor(() => expect(document.title).toBe(`@${identity.handle} — Feed — SkyTrace`))
   })
 
-  it('hides the activity tab and redirects its deep link when labelview is disabled', async () => {
-    const { router } = await renderProfileRoute([], profileTabPath(actor, 'labeling-activity'))
-    await waitFor(() => expect(router.state.location.pathname).toBe(profilePath(actor)))
-    expect(screen.queryByRole('link', { name: 'Labeling activity' })).toBeNull()
-    for (const [input] of vi.mocked(fetch).mock.calls)
-      expect(String(input)).not.toMatch(/labelview|app.bsky.labeler.service/)
-  })
+  it.each(['labels', 'labeled-posts', 'labeling-activity', 'label-values'] as const)(
+    'redirects %s when labelview is disabled',
+    async (tab) => {
+      const { router } = await renderProfileRoute([], profileTabPath(actor, tab))
+      await waitFor(() => expect(router.state.location.pathname).toBe(profilePath(actor)))
+      expect(screen.queryByRole('link', { name: 'Labeling activity' })).toBeNull()
+      for (const [input] of vi.mocked(fetch).mock.calls)
+        expect(String(input)).not.toMatch(/labelview|app.bsky.labeler.service/)
+    },
+  )
 
   it('opens Label catalog independently when Labeling activity is disabled', async () => {
     const pathname = profileTabPath(actor, 'label-values')

@@ -9,6 +9,7 @@ import { did, identity, profile } from './actorFixtures'
 
 describe('profile relationship counts', () => {
   it('shows the independently loaded counts in their tab labels', async () => {
+    vi.stubGlobal('__SKYTRACE_CONFIG__', { labelviewUrl: null })
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     const requestedUrls: URL[] = []
     vi.stubGlobal(

@@ -54,11 +54,11 @@ it('keeps observing after a fast empty page so older labeled posts can load', as
       },
     ],
   }
-  const cursor = { kind: 'labeledPosts' as const, did, repositoryCursor: 'next' }
+  const cursor = 'next'
   const load = vi
-    .spyOn(service.labeledPosts, 'page')
+    .spyOn(service.labeledPosts, 'indexedPage')
     .mockResolvedValueOnce({ items: [], cursor })
-    .mockResolvedValueOnce({ items: [], cursor: { ...cursor, repositoryCursor: 'older' } })
+    .mockResolvedValueOnce({ items: [], cursor: 'older' })
     .mockResolvedValueOnce({ items: [olderPost] })
   render(
     <QueryClientProvider client={client}>
@@ -118,17 +118,27 @@ it('shows an error instead of an empty result when a post label history repeats 
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input))
-      if (url.hostname === 'pds.example')
+      if (url.pathname.endsWith('getLabeledRecords'))
         return jsonResponse({
           records: [
-            repositoryRecord(postUri, {
-              $type: 'app.bsky.feed.post',
-              text: 'Busy post',
-              createdAt: '2026-01-01T00:00:00Z',
-            }),
+            {
+              uri: postUri,
+              did,
+              collection: 'app.bsky.feed.post',
+              rkey: '3busy',
+              latestLabelAt: '2026-01-01T00:00:00Z',
+            },
           ],
         })
-      return jsonResponse({ labels: [], cursor: 'repeated' })
+      if (url.hostname === 'slingshot.aly.town')
+        return jsonResponse({
+          ...repositoryRecord(postUri, {
+            $type: 'app.bsky.feed.post',
+            text: 'Busy post',
+            createdAt: '2026-01-01T00:00:00Z',
+          }),
+        })
+      return jsonResponse({ events: [], cursor: 'repeated' })
     }),
   )
   render(

@@ -1,24 +1,4 @@
 import type { ActorIdentity } from '../types'
-import { SERVICE_URLS } from '../config/serviceUrls'
-
-type LabelRequestOptions = {
-  service?: string
-  uriPatterns: readonly string[]
-  sources?: readonly string[]
-  cursor?: string
-  limit?: number
-}
-
-export function labelRequestIdentity({ service, uriPatterns, sources, cursor, limit }: LabelRequestOptions) {
-  return [
-    service ?? SERVICE_URLS.labelRelay,
-    [...new Set(uriPatterns)].sort(),
-    [...new Set(sources ?? [])].sort(),
-    cursor ?? null,
-    limit ?? 50,
-  ] as const
-}
-
 export const queryKeys = {
   actorSuggestions: (query: string) => ['actorSuggestions', query] as const,
   accountDetails: (did: string) => ['accountDetails', did] as const,
@@ -57,9 +37,7 @@ export const queryKeys = {
     did?: string
   }) => ['backlinks', subject, source, cursor ?? null, limit ?? null, did ?? null] as const,
   labelerStatus: (did?: string) => ['labelerStatus', did ?? null] as const,
-  labelerEndpoint: (did: string) => ['labelerEndpoint', did] as const,
   labelDefinitions: (did: string) => ['labelDefinitions', did] as const,
-  labels: (options: LabelRequestOptions) => ['labelRecords', ...labelRequestIdentity(options)] as const,
   profileTab: (did: string, tab: string) => ['profileTab', did, tab] as const,
   labeledPosts: (did: string) => ['labeledPosts', did] as const,
   feed: (did: string) => ['feed', did] as const,

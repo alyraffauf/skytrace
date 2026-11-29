@@ -1,3 +1,4 @@
+import type { LabelviewClient } from '../../data/api/labelview'
 import { useOutletContext } from 'react-router-dom'
 import { LabeledPostRow } from '../../components/labels/LabeledPostRow'
 import { useLabelDisplayNames } from '../../hooks/useLabelDisplayNames'
@@ -5,7 +6,6 @@ import { RecordList } from '../../components/records/RecordList'
 import { EmptyState } from '../../components/ui/States'
 import { PagedQueryView } from '../../components/pagination/PagedQuery'
 import { shouldHideProfilePosts } from '../../config/privacy'
-import { type LabeledPostsCursor } from '../../data/posts/labeledPostsData'
 import { queryKeys } from '../../data/queryKeys'
 import { mergeLabeledPosts } from '../../lib/posts/labeledPosts'
 import { usePagedRecords } from '../../hooks/usePagedRecords'
@@ -14,26 +14,16 @@ import type { ProfileOutletContext } from '../../layouts/profileContext'
 import { UnavailablePostsNotice } from '../../components/profile/UnavailablePostsNotice'
 
 export function LabeledPostsPage() {
-  const { profile } = useOutletContext<ProfileOutletContext>()
+  const { profile, service } = useOutletContext<ProfileOutletContext>()
   if (shouldHideProfilePosts(profile)) return <UnavailablePostsNotice />
-  return <LabeledPostsQuery />
+  return service.labelview ? <LabeledPostsQuery index={service.labelview} /> : null
 }
 
-function LabeledPostsQuery() {
+function LabeledPostsQuery({ index }: { index: LabelviewClient }) {
   const { profile, service } = useOutletContext<ProfileOutletContext>()
-  const index = service.labelview
   const key = queryKeys.labeledPosts(profile.identity.did)
-  const query = usePagedRecords<LabeledPost, LabeledPostsCursor | string>(
-    index ? [...key, index.origin] : key,
-    (cursor, signal) =>
-      index
-        ? service.labeledPosts.indexedPage(
-            index,
-            profile.identity,
-            typeof cursor === 'string' ? cursor : undefined,
-            signal,
-          )
-        : service.labeledPosts.page(profile.identity, typeof cursor === 'object' ? cursor : undefined, signal),
+  const query = usePagedRecords<LabeledPost>([...key, index.origin], (cursor, signal) =>
+    service.labeledPosts.indexedPage(index, profile.identity, cursor, signal),
   )
   const loaded = query.data?.pages.flatMap((page) => page.items) ?? []
   const items = mergeLabeledPosts(loaded)
@@ -51,7 +41,7 @@ function LabeledPostsQuery() {
           <ResolvedLabeledPostRows items={items} service={service} />
         </RecordList>
       )}
-      {showEmptyState && <EmptyState title={index ? 'No indexed labeled posts found' : 'No labeled posts found'} />}
+      {showEmptyState && <EmptyState title="No indexed labeled posts found" />}
     </PagedQueryView>
   )
 }

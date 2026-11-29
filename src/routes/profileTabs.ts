@@ -20,7 +20,7 @@ export function isLabelerTab(id: ProfileTabId): boolean {
 }
 
 export function isProfileTabEnabled(id: ProfileTabId): boolean {
-  if (isLabelerTab(id) && !labelviewOrigin()) return false
+  if ((isLabelerTab(id) || id === 'labels' || id === 'labeled-posts') && !labelviewOrigin()) return false
   return !window.__SKYTRACE_CONFIG__?.disabledTabs?.includes(id)
 }
 
