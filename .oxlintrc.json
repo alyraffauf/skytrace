@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "ignorePatterns": ["dist", "src/lexicons"],
+  "rules": {
+    "import/no-unassigned-import": [
+      "warn",
+      {
+        "allow": ["**/*.css"]
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@tanstack/solid-query",
+            "importNames": ["useQuery", "useInfiniteQuery"],
+            "message": "Import useQuery and useInfiniteQuery from src/queries.ts; Solid Query's own suspend the page."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/queries.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
+}

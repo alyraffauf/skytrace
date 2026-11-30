@@ -1,0 +1,75 @@
+{
+  "lexicon": 1,
+  "id": "town.aly.labelview.getSubjectEvents",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "List indexed label events targeting a record AT-URI, or an account DID and its profile record.",
+      "parameters": {
+        "type": "params",
+        "required": ["subject"],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "format": "uri",
+            "description": "Target DID or record AT-URI."
+          },
+          "labeler": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "did"
+            },
+            "description": "Optional repeatable filter restricting results to specific labeler DIDs."
+          },
+          "reverse": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return events oldest-first instead of newest-first."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50,
+            "description": "Maximum results per page."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque continuation cursor bound to this query."
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["events"],
+          "properties": {
+            "cursor": {
+              "type": "string"
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "town.aly.labelview.getLabelerEvents#labelEvent"
+              }
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "InvalidRequest"
+        },
+        {
+          "name": "InvalidCursor"
+        },
+        {
+          "name": "InternalServerError"
+        }
+      ]
+    }
+  }
+}

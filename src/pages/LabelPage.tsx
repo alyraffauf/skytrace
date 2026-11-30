@@ -1,132 +1,123 @@
-import { isDid, isHandle, type Did } from '@atcute/lexicons/syntax'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
-import { MiniActor } from '../components/actors/ActorIdentity'
-import { PagedQueryView } from '../components/pagination/PagedQuery'
-import { RecordList } from '../components/records/RecordList'
-import { LabelActivitySubject } from '../components/labels/LabelActivitySubject'
-import { isProfileTabEnabled } from '../routes/profileTabs'
-import { profileTabPath } from '../routes/paths'
-import { EmptyState, LoadingRows, ErrorState } from '../components/ui/States'
-import { publicDataServiceFor, type PublicDataService } from '../data/publicData'
-import type { LabelviewClient } from '../data/api/labelview'
-import { actorReference } from '../data/recordResults'
-import { usePagedRecords } from '../hooks/usePagedRecords'
-import { usePreferredLanguages } from '../hooks/usePreferredLanguages'
-import { useRouteActor } from '../hooks/useRouteActor'
-import { labelDisplayName } from '../lib/labels/names'
-import { activityTarget } from '../lib/labels/activityTarget'
-import { formatDateTime } from '../lib/dates'
-import { dedupeBy } from '../lib/collections'
+import type { Did } from '@atcute/lexicons'
+import { useQueryClient } from '@tanstack/solid-query'
+import { Show } from 'solid-js'
+import { getLabelTargets, type TargetKind } from '../api/labels'
+import { formatDate } from '../lib/format'
+import { describeLabel, type LabelInfo } from '../lib/labels'
+import { cdnImageUrl } from '../lib/subject'
+import { accountQuery, labelerQuery, useInfiniteQuery, useQuery, verifiedPagedQuery } from '../queries'
+import { TabbedPage, EntityHeader, Fact, Facts, HeaderGlyph } from '../ui/TabbedPage'
+import { Paged } from '../ui/Paged'
+import { AccountName, Row } from '../ui/rows'
+import { SubjectSummary } from '../ui/Subject'
+import { usePageTitle } from '../ui/pageTitle'
 
-export function LabelPage() {
-  const issuer = useRouteActor()
-  const [params] = useSearchParams()
-  const value = params.get('value')
-  const service = publicDataServiceFor(useQueryClient())
-  const identity = useQuery({
-    ...service.actors.identityQueryOptions(issuer),
-    enabled: Boolean(service.labelview && value && isHandle(issuer)),
-  })
-  const did = isDid(issuer) ? issuer : identity.data?.did
-  if (service.labelview && value && did)
-    return <Recipients issuer={did} value={value} index={service.labelview} service={service} />
-  let content
-  if (!service.labelview || !value || !isHandle(issuer)) {
-    const reason = !service.labelview
-      ? 'This instance has no label index.'
-      : !value
-        ? 'The link is missing a label value.'
-        : 'The link needs a labeler handle or DID.'
-    content = <EmptyState title="Label unavailable">{reason}</EmptyState>
-  } else if (identity.isError) {
-    content = <ErrorState resourceLabel="labeler" error={identity.error} retry={() => void identity.refetch()} />
-  } else content = <LoadingRows />
+/**
+ * What a labeler's settings for a label do in Bluesky, in words, from the label definition spec.
+ * Labels Bluesky defines for every app, and values the labeler never defined, say so instead.
+ */
+const SOURCE_NOTES: Partial<Record<LabelInfo['source'], string>> = {
+  global: 'Bluesky defines this label, so it works the same in every Bluesky app.',
+  none: 'The labeler’s declaration does not define this label, so apps treat it as plain information.',
+}
+const SEVERITY: Record<string, string> = { alert: 'A warning', inform: 'A neutral note', none: 'Nothing' }
+const BLURS: Record<string, string> = {
+  content: 'The whole post or profile',
+  media: 'Only images and video',
+  none: 'Nothing',
+}
+const DEFAULT_SETTING: Record<string, string> = {
+  hide: 'Hidden',
+  warn: 'Shown behind a warning',
+  ignore: 'Shown normally',
+}
+/** A setting in words, or as written when the labeler uses a value the spec does not name. */
+const described = (words: Record<string, string>, value: string) => (Object.hasOwn(words, value) ? words[value] : value)
+
+export function LabelPage(props: { labeler: Did; value: string; section?: string }) {
+  const declaration = useQuery(() => labelerQuery(props.labeler))
+  const definitions = () => declaration.data?.policies.labelValueDefinitions
+  const definition = () => definitions()?.find((candidate) => candidate.identifier === props.value)
+  const info = () => describeLabel(props.value, definitions())
+  usePageTitle(() => info().name)
+  const targets = (kind: TargetKind) => () => <LabelTargets labeler={props.labeler} value={props.value} kind={kind} />
+
+  const labeler = useQuery(() => accountQuery(props.labeler))
+
   return (
-    <>
-      <title>Label — SkyTrace</title>
-      {content}
-    </>
+    <TabbedPage
+      section={props.section}
+      header={
+        <EntityHeader
+          banner={labeler.data?.bannerCid && cdnImageUrl('banner', props.labeler, labeler.data.bannerCid)}
+          avatar={
+            <HeaderGlyph>
+              <path d="M3.5 3.5h7.8l9.2 9.2-7.8 7.8-9.2-9.2Z" stroke-linejoin="round" />
+              <circle cx="8" cy="8" r="1.4" />
+            </HeaderGlyph>
+          }
+          title={info().name}
+          details={
+            <>
+              <span class="inline-flex min-w-0 items-center gap-2">
+                from <AccountName did={props.labeler} />
+              </span>
+            </>
+          }
+          body={<Show when={info().description}>{(description) => <p>{description()}</p>}</Show>}
+        />
+      }
+      groups={[
+        {
+          sections: [
+            { id: 'accounts', title: 'Accounts', render: targets('account') },
+            { id: 'posts', title: 'Posts', render: targets('post') },
+            { id: 'lists', title: 'Lists', render: targets('list') },
+            {
+              id: 'info',
+              title: 'Info',
+              render: () => (
+                <>
+                  <Show when={SOURCE_NOTES[info().source]}>{(note) => <p class="mb-4 text-muted">{note()}</p>}</Show>
+                  <Show when={definition()}>
+                    {(found) => (
+                      <Facts>
+                        <Fact term="Marked with">{described(SEVERITY, found().severity)}</Fact>
+                        <Fact term="Covers">{described(BLURS, found().blurs)}</Fact>
+                        <Fact term="By default">{described(DEFAULT_SETTING, found().defaultSetting ?? 'warn')}</Fact>
+                        <Fact term="Who can see it">
+                          {found().adultOnly ? 'Only people who allow adult content' : 'Anyone who chooses to'}
+                        </Fact>
+                      </Facts>
+                    )}
+                  </Show>
+                </>
+              ),
+            },
+          ],
+        },
+      ]}
+    />
   )
 }
 
-function Recipients({
-  issuer,
-  value,
-  index,
-  service,
-}: {
-  issuer: Did
-  value: string
-  index: LabelviewClient
-  service: PublicDataService
-}) {
-  const definitions = useQuery(service.labelers.definitionsQueryOptions(issuer))
-  const title = labelDisplayName(value, definitions.data, usePreferredLanguages()) ?? value
-  const query = usePagedRecords(
-    ['activeLabelTargets', index.origin, issuer, value],
-    (cursor: string | undefined, signal) =>
-      index.labelTargets(
-        {
-          labeler: issuer,
-          value,
-          cursor,
-          type: ['account'],
-          collection: ['app.bsky.feed.post', 'app.bsky.graph.list'],
-        },
-        signal,
-      ),
-  )
-  const targets = dedupeBy(
-    query.data?.pages.flatMap((page) => page.items.filter(({ subject }) => activityTarget(subject))) ?? [],
-    (target) => JSON.stringify([target.subject, target.subjectCid]),
+function LabelTargets(props: { labeler: Did; value: string; kind: TargetKind }) {
+  const queryClient = useQueryClient()
+  const query = useInfiniteQuery(() =>
+    verifiedPagedQuery(
+      queryClient,
+      ['label-targets', props.labeler, props.value, props.kind],
+      (cursor) => getLabelTargets({ labeler: props.labeler, value: props.value, kind: props.kind }, cursor),
+      (target) => [target.subject],
+    ),
   )
   return (
-    <article className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-      <title>{`${title} — SkyTrace`}</title>
-      <header className="border-b border-zinc-200 pb-4 dark:border-zinc-800">
-        <h1 className="wrap-anywhere text-xl font-semibold sm:text-2xl">{title}</h1>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <MiniActor actor={actorReference(issuer)} label="By" />
-          {isProfileTabEnabled('label-values') && (
-            <Link
-              className="text-sm text-violet-700 hover:underline dark:text-violet-300"
-              to={profileTabPath(issuer, 'label-values')}
-            >
-              Label catalog
-            </Link>
-          )}
-        </div>
-      </header>
-      <div className="flex items-center justify-between gap-2 border-b border-zinc-200 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold">Accounts, posts, and lists with this label</h2>
-      </div>
-      <PagedQueryView
-        query={query}
-        resourceLabel="active labels"
-        paginationClassName={targets.length ? undefined : 'py-3'}
-      >
-        {targets.length ? (
-          <RecordList>
-            {targets.map((target) => (
-              <LabelActivitySubject
-                key={JSON.stringify([target.subject, target.subjectCid])}
-                subject={target.subject}
-                subjectCid={target.subjectCid}
-                service={service}
-                footer={
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Latest label activity{' '}
-                    <time dateTime={target.latestActivityAt}>{formatDateTime(target.latestActivityAt)}</time>
-                  </p>
-                }
-              />
-            ))}
-          </RecordList>
-        ) : (
-          !query.hasNextPage && <EmptyState title="No active labels found" />
-        )}
-      </PagedQueryView>
-    </article>
+    <Paged query={query} empty={`No ${props.kind}s currently carry this label.`}>
+      {(target) => (
+        <Row meta={`since ${formatDate(target.latestActivityAt)}`} subject={target.subject}>
+          <SubjectSummary subject={target.subject} />
+        </Row>
+      )}
+    </Paged>
   )
 }

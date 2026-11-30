@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <style>
-    @media (prefers-color-scheme: dark) {
-      .tile {
-        fill: #a78bfa;
-      }
-
-      .mark {
-        stroke: #09090b;
-      }
-    }
-  </style>
-  <rect class="tile" width="64" height="64" rx="14" fill="#7c3aed" />
+  <defs>
+    <radialGradient id="glow" cx="32" cy="30" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ink" x1="0" y1="3" x2="0" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ede9fe" />
+      <stop offset="1" stop-color="#a78bfa" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#0c0a12" />
+  <rect width="64" height="64" rx="15" fill="url(#glow)" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#a78bfa" stroke-opacity="0.28" stroke-width="1.5" />
   <g
-    class="mark"
     fill="none"
-    stroke="#fff"
+    stroke="url(#ink)"
     stroke-linecap="round"
     stroke-linejoin="round"
-    stroke-width="2"
-    transform="translate(8 8) scale(2)"
+    stroke-width="2.6"
+    transform="translate(5 3.5) scale(2.25)"
   >
     <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
-    <path d="M16 14v6" />
     <path d="M8 14v6" />
-    <path d="M12 16v6" />
+    <path d="M12 16v6" stroke-opacity="0.55" />
+    <path d="M16 14v6" />
   </g>
 </svg>

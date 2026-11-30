@@ -1,17 +1,18 @@
-FROM docker.io/oven/bun:1.3.14-alpine AS builder
+# Builds the app and a single-file server, then runs them on a slim Bun image.
+FROM docker.io/oven/bun:1.4.4 AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
-RUN bun run build
+RUN bun run build && bun build server.ts --target=bun --outfile=server.js
 
-FROM docker.io/nginx:alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --chmod=755 container/15-runtime-config.envsh /docker-entrypoint.d/15-runtime-config.envsh
-COPY container/runtime-config.js.template /etc/nginx/templates/runtime-config.js.template
-ENV NGINX_ENVSUBST_OUTPUT_DIR=/usr/share/nginx/html \
-    SKYTRACE_IGNORE_NO_UNAUTHENTICATED=false \
-    SKYTRACE_BLOCK_TARGET_DID= \
-    SKYTRACE_HIDDEN_DIDS=
+FROM docker.io/oven/bun:1.4.4-slim
+WORKDIR /app
+COPY --from=build /app/dist dist
+COPY --from=build /app/server.js server.js
+# Port 80, as the previous nginx image served. Docker and Podman let containers bind low ports
+# without root, so the server still runs as the unprivileged bun user.
+ENV PORT=80
 EXPOSE 80
+USER bun
+CMD ["bun", "server.js"]
