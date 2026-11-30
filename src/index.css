@@ -27,7 +27,7 @@
   --color-surface: light-dark(#f7f7f8, #09090b);
   --color-panel: light-dark(#ffffff, #121115);
   --color-fg: light-dark(#18181b, #f4f4f5);
-  --color-muted: light-dark(#71717a, #a1a1aa);
+  --color-muted: light-dark(#52525b, #a1a1aa);
   --color-line: light-dark(#e4e4e7, #2a2930);
   --color-tint: light-dark(#f3effe, #1f1830);
   --color-accent: light-dark(#7c3aed, #a78bfa);
