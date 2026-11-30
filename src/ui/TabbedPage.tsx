@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/solid-router'
-import { children, createSignal, For, Show, untrack, type JSX } from 'solid-js'
+import { children, createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack, type JSX } from 'solid-js'
 import { formatCount } from '../lib/format'
 
 type Section = {
@@ -157,10 +157,13 @@ export function HeaderGlyph(props: { children: JSX.Element }) {
  * A page's subject: avatar, name, a line of identifying details and a body. Facts such as counts
  * and dates go in the page's Info tab, not here.
  * A banner is not shown as a picture; it is blurred into a soft glow behind the header, so the
- * account's colors come through without its artwork competing with the page.
+ * account's colors come through without its artwork competing with the page. Clicking the header
+ * away from its links and buttons sharpens the banner in place; clicking again or Esc blurs it back.
+ * `glowOnly` keeps a picture that was never meant to be seen large, such as a list's avatar, blurred.
  */
 export function EntityHeader(props: {
   banner?: string
+  glowOnly?: boolean
   avatar: JSX.Element
   title: JSX.Element
   details: JSX.Element
@@ -168,8 +171,28 @@ export function EntityHeader(props: {
   action?: JSX.Element
 }) {
   const body = children(() => props.body)
+  const [sharp, setSharp] = createSignal(false)
+  const canSharpen = createMemo(() => Boolean(props.banner) && !props.glowOnly)
+  const toggle = (event: MouseEvent) => {
+    const interactive = (event.target as Element).closest('a, button, input, select, textarea, summary')
+    if (canSharpen() && !interactive && !window.getSelection()?.toString()) setSharp(!sharp())
+  }
+  // Another subject's header starts blurred again.
+  createEffect(
+    on(
+      () => props.banner,
+      () => setSharp(false),
+      { defer: true },
+    ),
+  )
+  const blurOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && setSharp(false)
+  createEffect(() => {
+    if (!sharp()) return
+    window.addEventListener('keydown', blurOnEscape)
+    onCleanup(() => window.removeEventListener('keydown', blurOnEscape))
+  })
   return (
-    <div class="relative pb-6">
+    <div class="relative pb-6" onClick={toggle}>
       <Show when={props.banner}>
         {(banner) => (
           <div
@@ -177,7 +200,11 @@ export function EntityHeader(props: {
             class="pointer-events-none absolute -inset-x-6 -top-8 bottom-0 overflow-hidden"
             style={{ 'mask-image': GLOW_MASK }}
           >
-            <img src={banner()} alt="" class="size-full scale-125 object-cover opacity-50 blur-3xl saturate-125" />
+            <img
+              src={banner()}
+              alt=""
+              class={`size-full object-cover transition-[filter,opacity,scale] duration-500 ${sharp() ? 'scale-100 opacity-60' : 'scale-125 opacity-50 blur-3xl saturate-125'}`}
+            />
           </div>
         )}
       </Show>

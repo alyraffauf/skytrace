@@ -45,6 +45,7 @@ export function ListPage(props: { did: Did; rkey: string; section?: string }) {
               header={
                 <EntityHeader
                   banner={record().avatar && cdnImageUrl('avatar', props.did, blobCid(record().avatar!))}
+                  glowOnly
                   avatar={
                     <Show when={record().avatar} fallback={<ListGlyph />}>
                       {(avatar) => (
