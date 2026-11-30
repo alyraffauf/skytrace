@@ -37,7 +37,10 @@ const REPO_STATUSES: readonly string[] = ['takendown', 'suspended', 'deactivated
  * the account was deleted. Unknown when the PDS cannot be asked.
  */
 async function getRepoStatus(pds: string, did: Did): Promise<RepoStatus | undefined> {
-  const response = await clientFor(pds, new URL(pds).host).call(ComAtprotoSyncGetRepoStatus, { params: { did } })
+  // Optional detail from a server that may be slow or gone, so it gets less time than the pages need.
+  const response = await clientFor(pds, new URL(pds).host, { timeoutMs: 5_000 }).call(ComAtprotoSyncGetRepoStatus, {
+    params: { did },
+  })
   if (!response.ok) return response.data.error === 'RepoNotFound' ? 'deleted' : undefined
   const { active, status } = response.data
   return !active && status && REPO_STATUSES.includes(status) ? (status as RepoStatus) : undefined
@@ -172,7 +175,7 @@ const handleFromAlias = (alias: unknown) =>
 /** JSON from a DID's host. A host that cannot be reached or fails as a whole is an outage, as with the clients. */
 async function fetchJson(url: string | URL): Promise<unknown> {
   const host = new URL(url).host
-  const response = await fetch(url).catch(() => {
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => {
     throw new ServiceUnavailableError(host)
   })
   if (response.status >= 500) throw new ServiceUnavailableError(host)

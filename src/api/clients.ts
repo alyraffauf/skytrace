@@ -18,15 +18,25 @@ export class ServiceUnavailableError extends ReadableError {
 const handlerFor = (service: string, name: string, options: ServiceOptions = {}) =>
   reportOutages(
     limitConcurrency(
-      retryRateLimited(simpleFetchHandler({ service, fetch: ((...args) => fetch(...args)) as typeof fetch })),
+      retryRateLimited(
+        withTimeout(
+          simpleFetchHandler({ service, fetch: ((...args) => fetch(...args)) as typeof fetch }),
+          options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+        ),
+      ),
       options.maxConcurrent ?? Infinity,
     ),
     name,
     options.proxiesRecords ?? false,
   )
 
+/** How long one attempt may take. A server that never answers would otherwise hold a whole page. */
+const REQUEST_TIMEOUT_MS = 15_000
+
 type ServiceOptions = {
   maxConcurrent?: number
+  /** How long one attempt may take before it fails, in milliseconds. */
+  timeoutMs?: number
   /**
    * The service fetches records from each account's own PDS, as Slingshot does, so a 500 means that
    * one record could not be fetched, not that the service is down.
@@ -50,6 +60,9 @@ function reportOutages(handler: FetchHandler, name: string, proxiesRecords: bool
       response = await handler(pathname, init)
     } catch (error) {
       if (init.signal?.aborted) throw error
+      // A record proxy that times out was waiting on one record's PDS, like its 500s.
+      if (proxiesRecords && isTimeout(error))
+        throw new Error(`${name} timed out fetching ${pathname}`, { cause: error })
       throw new ServiceUnavailableError(name)
     }
     // Still rate limited after every retry, or failing as a whole: either way the service is unavailable.
@@ -65,6 +78,16 @@ export function skipUnlessOutage(error: unknown): null {
   if (error instanceof ServiceUnavailableError) throw error
   return null
 }
+
+/** Fails an attempt that takes longer than `ms`, while still honoring the caller's own cancellation. */
+function withTimeout(handler: FetchHandler, ms: number): FetchHandler {
+  return (pathname, init) => {
+    const timeout = AbortSignal.timeout(ms)
+    return handler(pathname, { ...init, signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout })
+  }
+}
+
+const isTimeout = (error: unknown) => error instanceof DOMException && error.name === 'TimeoutError'
 
 const MAX_RATE_LIMIT_RETRIES = 4
 const RATE_LIMIT_BACKOFF_MS = 500
