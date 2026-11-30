@@ -73,42 +73,47 @@ export function SearchBox(props: { large?: boolean; autofocus?: boolean }) {
   }
 
   return (
-    <div class="relative w-full">
-      <svg
-        viewBox="0 0 16 16"
-        class={`pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted ${props.large ? 'left-4' : 'left-3'}`}
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        aria-hidden="true"
-      >
-        <circle cx="7" cy="7" r="4.5" />
-        <path d="m10.5 10.5 3 3" />
-      </svg>
-      <input
-        type="search"
-        role="combobox"
-        aria-label="Search accounts"
-        aria-expanded={open() && suggestions().length > 0}
-        aria-controls="search-suggestions"
-        aria-activedescendant={highlighted() >= 0 ? `suggestion-${highlighted()}` : undefined}
-        autocomplete="off"
-        spellcheck={false}
-        placeholder="Handle, DID or link"
-        // The home page's main search takes focus as soon as it appears.
-        ref={(input) => props.autofocus && onMount(() => input.focus())}
-        class={`w-full rounded-md border border-line outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_15%,transparent)] ${props.large ? 'bg-panel py-4 pr-4 pl-11 text-base' : 'min-w-0 bg-surface py-1.5 pr-3 pl-9'}`}
-        value={text()}
-        onInput={(event) => onInput(event.currentTarget.value)}
-        onKeyDown={onKeyDown}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-      />
+    // On phones the header's suggestions hang from the whole header, not the narrow input, so
+    // they get the screen's width; the header is sticky, which makes it their containing block.
+    <div class={`w-full ${props.large ? 'relative' : 'sm:relative'}`}>
+      <div class="relative">
+        <svg
+          viewBox="0 0 16 16"
+          class={`pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted ${props.large ? 'left-4' : 'left-3'}`}
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <circle cx="7" cy="7" r="4.5" />
+          <path d="m10.5 10.5 3 3" />
+        </svg>
+        <input
+          type="search"
+          role="combobox"
+          aria-label="Search accounts"
+          aria-expanded={open() && suggestions().length > 0}
+          aria-controls="search-suggestions"
+          aria-activedescendant={highlighted() >= 0 ? `suggestion-${highlighted()}` : undefined}
+          autocomplete="off"
+          spellcheck={false}
+          placeholder="Handle, DID or link"
+          // iOS zooms into any input under 16px, so the header's is 16px on phones too.
+          // The home page's main search takes focus as soon as it appears.
+          ref={(input) => props.autofocus && onMount(() => input.focus())}
+          class={`w-full rounded-md border border-line outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_15%,transparent)] ${props.large ? 'bg-panel py-4 pr-4 pl-11 text-base' : 'min-w-0 bg-surface py-1.5 pr-3 pl-9 text-base sm:text-sm'}`}
+          value={text()}
+          onInput={(event) => onInput(event.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+        />
+      </div>
       <Show when={open() && suggestions().length > 0}>
         <ul
           id="search-suggestions"
           role="listbox"
-          class="absolute inset-x-0 top-full z-10 mt-1 rounded-lg border border-line bg-surface p-1 shadow-lg"
+          class={`absolute top-full z-10 mt-1 rounded-lg border border-line bg-surface p-1 shadow-lg ${props.large ? 'inset-x-0' : 'inset-x-4 sm:inset-x-0'}`}
         >
           <For each={suggestions()}>
             {(actor, index) => (
@@ -116,7 +121,7 @@ export function SearchBox(props: { large?: boolean; autofocus?: boolean }) {
                 id={`suggestion-${index()}`}
                 role="option"
                 aria-selected={highlighted() === index()}
-                class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5"
+                class="flex cursor-pointer items-center gap-3 rounded px-3 py-2.5 text-base sm:gap-2 sm:px-2 sm:py-1.5 sm:text-sm"
                 classList={{ 'bg-tint': highlighted() === index() }}
                 onMouseEnter={() => setHighlighted(index())}
                 // Mousedown fires before the input's blur closes the list.
@@ -128,11 +133,14 @@ export function SearchBox(props: { large?: boolean; autofocus?: boolean }) {
                 <ImageOr
                   src={actor.avatar}
                   alt=""
-                  class="size-6 shrink-0 rounded-full bg-line"
-                  fallback={<span class="size-6 shrink-0 rounded-full bg-line" />}
+                  class="size-9 shrink-0 rounded-full bg-line sm:size-6"
+                  fallback={<span class="size-9 shrink-0 rounded-full bg-line sm:size-6" />}
                 />
-                <Show when={actor.displayName}>{(name) => <span class="truncate">{name()}</span>}</Show>
-                <span class="truncate text-muted">@{actor.handle}</span>
+                {/* On phones the handle goes under the name, so neither is cut short to share one line. */}
+                <span class="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+                  <Show when={actor.displayName}>{(name) => <span class="truncate">{name()}</span>}</Show>
+                  <span class="truncate text-muted">@{actor.handle}</span>
+                </span>
               </li>
             )}
           </For>
