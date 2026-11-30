@@ -1,6 +1,6 @@
 import { AppBskyGraphList, AppBskyGraphStarterpack } from '@atcute/bluesky'
 import { Link } from '@tanstack/solid-router'
-import { children, createSignal, Show, splitProps, type JSX } from 'solid-js'
+import { children, createSignal, For, Show, splitProps, type JSX } from 'solid-js'
 import { initialOf } from '../lib/format'
 import { describeLabel } from '../lib/labels'
 import { blobCid, cdnImageUrl, recordLocation } from '../lib/subject'
@@ -170,6 +170,54 @@ export function LabelTag(props: { labeler: string; value: string; removed?: bool
       params={{ labeler: props.labeler, value: props.value }}
       title={props.value}
       class={`rounded px-1.5 py-0.5 text-xs ${props.removed ? 'text-muted line-through' : 'bg-tint text-accent hover:underline'}`}
+    >
+      {info().name}
+    </Link>
+  )
+}
+
+/**
+ * The labels in force on a post or list, credited the way the Labels tab credits them: one line per
+ * labeler, its labels by name, then "by" the labeler.
+ */
+export function LabelCredits(props: { labels: { labelerDid: string; value: string }[]; class?: string }) {
+  const byLabeler = () => [...Map.groupBy(props.labels, (label) => label.labelerDid)]
+  return (
+    <ul class={`flex flex-col gap-1 text-muted ${props.class ?? ''}`}>
+      <For each={byLabeler()}>
+        {([labeler, labels]) => (
+          <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              <For each={labels}>
+                {(label, index) => (
+                  <>
+                    {index() > 0 && ', '}
+                    <LabelName labeler={labeler} value={label.value} />
+                  </>
+                )}
+              </For>
+            </span>
+            <span class="inline-flex min-w-0 items-center gap-2 whitespace-nowrap">
+              by <AccountName did={labeler} />
+            </span>
+          </li>
+        )}
+      </For>
+    </ul>
+  )
+}
+
+function LabelName(props: { labeler: string; value: string }) {
+  const info = useLabelInfo(
+    () => props.labeler,
+    () => props.value,
+  )
+  return (
+    <Link
+      to="/label/$labeler/$value"
+      params={{ labeler: props.labeler, value: props.value }}
+      title={info().description}
+      class="font-medium text-fg hover:text-accent"
     >
       {info().name}
     </Link>

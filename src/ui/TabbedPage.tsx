@@ -109,11 +109,13 @@ function MobileTabs(props: { groups: SectionGroup[]; active?: Section }) {
   )
 }
 
+/** A tab keeps the page's scroll position, so switching sections doesn't jump back to the header. */
 function Tab(props: { section: Section; selected: boolean; onSelect?: () => void }) {
   return (
     <Link
       to="."
       search={{ section: props.section.id }}
+      resetScroll={false}
       aria-current={props.selected ? 'page' : undefined}
       onClick={() => props.onSelect?.()}
       class={`flex justify-between gap-2 border-l-2 py-1.5 pr-1 pl-3 ${props.selected ? 'border-accent font-medium text-fg' : 'border-transparent text-muted hover:text-fg'}`}

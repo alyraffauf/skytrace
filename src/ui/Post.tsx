@@ -14,7 +14,7 @@ import { blobCid, blobUrl, cdnImageUrl, parseSubject, recordLocation } from '../
 import { accountQuery, hidesPosts, recordQuery, subjectEventsQuery, useQuery } from '../queries'
 import { OpenWithButton } from './OpenWith'
 import { FacetedText } from './RichText'
-import { AccountLink, ImageOr, LabelTag, ListLink, StarterPackLink } from './rows'
+import { AccountLink, ImageOr, LabelCredits, ListLink, StarterPackLink } from './rows'
 
 type Embed = NonNullable<AppBskyFeedPost.Main['embed']>
 type Media = AppBskyEmbedImages.Main | AppBskyEmbedGallery.Main | AppBskyEmbedVideo.Main | AppBskyEmbedExternal.Main
@@ -63,9 +63,7 @@ export function Post(props: { uri: string; quoted?: boolean }) {
         </Match>
       </Switch>
       <Show when={!props.quoted && labels().length > 0}>
-        <p class="flex flex-wrap gap-1.5">
-          <For each={labels()}>{(label) => <LabelTag labeler={label.labelerDid} value={label.value} />}</For>
-        </p>
+        <LabelCredits labels={labels()} />
       </Show>
     </article>
   )
@@ -135,7 +133,7 @@ function Hideable(props: { hidden: boolean; children: JSX.Element }) {
           class="flex w-full items-center justify-between rounded-md border border-line px-4 py-3 text-left text-muted hover:border-accent"
           onClick={() => setRevealed(true)}
         >
-          Media hidden on a labeled post
+          Media hidden
           <span class="text-accent">Show</span>
         </button>
       }

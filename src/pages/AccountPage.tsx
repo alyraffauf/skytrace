@@ -31,7 +31,7 @@ import { LabelHistory } from '../ui/LabelHistory'
 import { OpenWithButton } from '../ui/OpenWith'
 import { Loaded, Paged, useSettledCount } from '../ui/Paged'
 import { Post } from '../ui/Post'
-import { AccountRow, Avatar, Badge, ImageOr, LabelTag, ListLink, Row, StatusMeta } from '../ui/rows'
+import { AccountRow, Avatar, Badge, ImageOr, LabelCredits, LabelTag, ListLink, Row, StatusMeta } from '../ui/rows'
 import { DetectedText } from '../ui/RichText'
 import { SubjectSummary, subjectKindName } from '../ui/Subject'
 import { usePageTitle } from '../ui/pageTitle'
@@ -543,9 +543,7 @@ function ActiveLabels(props: { subject: string }) {
   const labels = () => activeLabels(events.data ?? [], new Date())
   return (
     <Show when={labels().length > 0}>
-      <p class="flex basis-full flex-wrap gap-1.5 pl-8">
-        <For each={labels()}>{(label) => <LabelTag labeler={label.labelerDid} value={label.value} />}</For>
-      </p>
+      <LabelCredits labels={labels()} class="basis-full pl-8" />
     </Show>
   )
 }
