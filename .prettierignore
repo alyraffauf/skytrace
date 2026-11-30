@@ -1,2 +1,6 @@
+dist
+src/lexicons
+bun.lock
+public
+lexicons
 LICENSE.md
-src/lexicons/labelview/

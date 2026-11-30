@@ -1,165 +1,134 @@
-import { recordVersionLabels } from '../lib/labels/history'
-import { RecordLabels } from '../components/labels/RecordLabels'
-import { useLabelDisplayNames } from '../hooks/useLabelDisplayNames'
-import type { LabelviewClient } from '../data/api/labelview'
-import { CACHE_TTL_MS } from '../data/runtime/cachePolicy'
-import { ListMembers } from '../components/lists/ListMembers'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { isRecordKey, isCanonicalResourceUri, type CanonicalResourceUri } from '@atcute/lexicons/syntax'
-import { useParams } from 'react-router-dom'
-import { MiniActor } from '../components/actors/ActorIdentity'
-import { ListAvatar } from '../components/lists/ListRow'
-import { RecordLinksMenu } from '../components/records/RecordLinksMenu'
-import { ErrorState, LoadingRows, UnavailableCard } from '../components/ui/States'
-import { formatDate } from '../lib/dates'
-import { publicDataServiceFor, type PublicDataService } from '../data/publicData'
-import { listPurposeLabel } from '../lib/lists'
-import { useRouteActor } from '../hooks/useRouteActor'
-import type { ListSummary } from '../types'
+import { AppBskyGraphList } from '@atcute/bluesky'
+import type { Did } from '@atcute/lexicons'
+import { useQueryClient } from '@tanstack/solid-query'
+import { Show } from 'solid-js'
+import { countBacklinks, countListMembers, LinkSource } from '../api/graph'
+import { formatCount, formatDate } from '../lib/format'
+import { LIST_KINDS, listKindOf } from '../lib/lists'
+import { blobCid, cdnImageUrl } from '../lib/subject'
+import { listMembersQuery, recordQuery, useInfiniteQuery, useQuery } from '../queries'
+import { TabbedPage, EntityHeader, Fact, Facts, HeaderGlyph } from '../ui/TabbedPage'
+import { LabelHistory } from '../ui/LabelHistory'
+import { OpenWithButton } from '../ui/OpenWith'
+import { FacetedText } from '../ui/RichText'
+import { Loaded, Paged, useSettledCount } from '../ui/Paged'
+import { AccountName, AccountRow, Avatar, Badge } from '../ui/rows'
+import { usePageTitle } from '../ui/pageTitle'
 
-export function ListPage() {
-  const actor = useRouteActor()
-  const { rkey = '' } = useParams()
-  const service = publicDataServiceFor(useQueryClient())
-  const identityQuery = useQuery(service.actors.identityQueryOptions(actor))
-  const listUri =
-    identityQuery.data && isRecordKey(rkey) ? `at://${identityQuery.data.did}/app.bsky.graph.list/${rkey}` : undefined
-  const listQuery = useQuery({
-    ...service.lists.listSummaryQueryOptions(listUri),
-    enabled: Boolean(listUri),
-  })
-
-  let content
-  let title = 'List — SkyTrace'
-  if (identityQuery.isError)
-    content = (
-      <ErrorState resourceLabel="list owner" error={identityQuery.error} retry={() => void identityQuery.refetch()} />
-    )
-  else if (identityQuery.isPending) content = <ListPageSkeleton />
-  else if (!listUri) content = <UnavailableListPage reason="This list address is invalid." />
-  else if (listQuery.isError)
-    content = <ErrorState resourceLabel="list" error={listQuery.error} retry={() => void listQuery.refetch()} />
-  else if (listQuery.isPending) content = <ListPageSkeleton />
-  else if (!listQuery.data) content = <UnavailableListPage reason="This list is unavailable." />
-  else if (listQuery.data.kind === 'unavailable') content = <UnavailableListPage reason={listQuery.data.reason} />
-  else {
-    title = `${listQuery.data.name} — SkyTrace`
-    content = <ResolvedListPage list={listQuery.data} service={service} />
-  }
-  return (
-    <>
-      <title>{title}</title>
-      {content}
-    </>
+export function ListPage(props: { did: Did; rkey: string; section?: string }) {
+  const queryClient = useQueryClient()
+  const uri = () => `at://${props.did}/app.bsky.graph.list/${props.rkey}`
+  const list = useQuery(() => recordQuery(uri(), AppBskyGraphList.mainSchema))
+  usePageTitle(() => list.data?.name)
+  const memberCount = useQuery(() => ({
+    queryKey: ['count', 'members', uri()],
+    queryFn: () => countListMembers(uri()),
+  }))
+  const isModerationList = () => list.data?.purpose === LIST_KINDS.moderation.purpose
+  const memberTotal = useSettledCount(
+    () => listMembersQuery(queryClient, uri()),
+    () => memberCount.data,
   )
-}
-
-function UnavailableListPage({ reason }: { reason: string }) {
-  return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <UnavailableCard reason={reason} />
-    </div>
-  )
-}
-
-function ResolvedListPage({ list, service }: { list: ListSummary; service: PublicDataService }) {
-  const moderationListUri = list.purpose.endsWith('#modlist') ? list.uri : undefined
-  const listBlockCountQuery = useQuery(service.lists.listBlockCountQueryOptions(moderationListUri))
+  const subscriberCount = useQuery(() => ({
+    queryKey: ['count', 'list-blocks', uri()],
+    queryFn: () => countBacklinks(uri(), LinkSource.listBlock),
+    enabled: isModerationList(),
+  }))
 
   return (
-    <article className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="grid grid-cols-[3rem_minmax(0,1fr)_auto] gap-3 border-b border-zinc-200 pb-5 dark:border-zinc-800">
-        <ListAvatar list={list} size="header" />
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h1 className="truncate text-xl font-semibold text-zinc-950 dark:text-zinc-100 sm:text-2xl">{list.name}</h1>
-            <span className="text-xs text-violet-700 dark:text-violet-300">{listPurposeLabel(list.purpose)}</span>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <MiniActor actor={list.owner} label="By" />
-            {list.createdAt && (
-              <span className="text-xs text-zinc-400 dark:text-zinc-500">{formatDate(list.createdAt)}</span>
-            )}
-          </div>
-        </div>
-        <RecordLinksMenu recordUri={list.uri} label={list.name} />
-        {list.description && (
-          <p className="col-span-3 max-w-3xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">{list.description}</p>
-        )}
-        {service.labelview && isCanonicalResourceUri(list.uri) && (
-          <div className="col-span-3 empty:hidden">
-            <ListLabels uri={list.uri} cid={list.cid} index={service.labelview} service={service} />
-          </div>
-        )}
-      </header>
-
-      {listBlockCountQuery.data !== undefined && (
-        <div className="border-b border-zinc-200 py-3 dark:border-zinc-800">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {listBlockCountQuery.data.toLocaleString()}{' '}
-            {listBlockCountQuery.data === 1 ? 'account blocks' : 'accounts block'} this moderation list
-          </p>
-        </div>
+    <Loaded query={list}>
+      {(maybeRecord) => (
+        <Show when={maybeRecord()} fallback={<p class="text-muted">This list does not exist or was deleted.</p>}>
+          {(record) => (
+            <TabbedPage
+              section={props.section}
+              header={
+                <EntityHeader
+                  banner={record().avatar && cdnImageUrl('avatar', props.did, blobCid(record().avatar!))}
+                  avatar={
+                    <Show when={record().avatar} fallback={<ListGlyph />}>
+                      {(avatar) => (
+                        <Avatar
+                          did={props.did}
+                          cid={blobCid(avatar())}
+                          name={record().name}
+                          size="large"
+                          shape="square"
+                        />
+                      )}
+                    </Show>
+                  }
+                  title={record().name}
+                  details={
+                    <>
+                      <Badge>{listKindOf(record().purpose)?.name ?? 'List'}</Badge>
+                      <span class="inline-flex min-w-0 items-center gap-2">
+                        by <AccountName did={props.did} />
+                      </span>
+                    </>
+                  }
+                  body={
+                    <Show when={record().description}>
+                      {(description) => (
+                        <p>
+                          <FacetedText text={description()} facets={record().descriptionFacets} />
+                        </p>
+                      )}
+                    </Show>
+                  }
+                  action={<OpenWithButton subject={uri()} />}
+                />
+              }
+              groups={[
+                {
+                  sections: [
+                    {
+                      id: 'members',
+                      title: 'Members',
+                      count: memberTotal,
+                      render: () => <Members uri={uri()} />,
+                    },
+                    { id: 'labels', title: 'Labels', render: () => <LabelHistory subject={uri()} /> },
+                    {
+                      id: 'info',
+                      title: 'Info',
+                      render: () => (
+                        <Facts>
+                          <Show when={isModerationList()}>
+                            <Fact term="Subscribers">
+                              {subscriberCount.data === undefined ? '…' : formatCount(subscriberCount.data)}
+                            </Fact>
+                          </Show>
+                          <Fact term="Created">{formatDate(record().createdAt)}</Fact>
+                        </Facts>
+                      ),
+                    },
+                  ],
+                },
+              ]}
+            />
+          )}
+        </Show>
       )}
-
-      <ListMembers listUri={list.uri} lists={service.lists} />
-    </article>
+    </Loaded>
   )
 }
 
-function ListLabels({
-  uri,
-  cid,
-  index,
-  service,
-}: {
-  uri: CanonicalResourceUri
-  cid: ListSummary['cid']
-  index: LabelviewClient
-  service: PublicDataService
-}) {
-  const query = useQuery({
-    queryKey: ['labelview-record-history', index.origin, uri],
-    staleTime: CACHE_TTL_MS.activity,
-    queryFn: ({ signal }) => index.recordHistory(uri, signal),
-  })
-  const { labels, hasUnavailableLabels } = recordVersionLabels(query.data ?? [], cid)
-  const names = useLabelDisplayNames(labels, service)
+function Members(props: { uri: string }) {
+  const queryClient = useQueryClient()
+  const query = useInfiniteQuery(() => listMembersQuery(queryClient, props.uri))
   return (
-    <>
-      {(labels.length > 0 || hasUnavailableLabels) && (
-        <RecordLabels
-          hasUnavailableLabels={hasUnavailableLabels}
-          title="List labels"
-          labels={labels}
-          displayNames={names}
-        />
-      )}
-      {query.isError && (
-        <ErrorState
-          resourceLabel="list labels"
-          mode={query.data ? 'refresh' : 'initial'}
-          retry={() => void query.refetch()}
-          isRetrying={query.isFetching}
-        />
-      )}
-    </>
+    <Paged query={query} empty="This list is empty.">
+      {(entry) => <AccountRow did={entry.did} record={entry.uri} />}
+    </Paged>
   )
 }
 
-function ListPageSkeleton() {
+/** Stands in for a list with no avatar of its own, so the header never shows a bare initial. */
+function ListGlyph() {
   return (
-    <div aria-label="Loading list" className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="flex gap-3 border-b border-zinc-200 pb-5 dark:border-zinc-800">
-        <div className="skeleton size-12" />
-        <div className="flex-1">
-          <div className="skeleton h-6 w-48" />
-          <div className="skeleton mt-2 h-3 w-32" />
-        </div>
-      </div>
-      <div className="mt-4">
-        <LoadingRows count={6} />
-      </div>
-    </div>
+    <HeaderGlyph>
+      <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round" />
+    </HeaderGlyph>
   )
 }

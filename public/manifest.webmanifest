@@ -1,11 +1,13 @@
 {
   "id": "/",
   "name": "SkyTrace",
+  "short_name": "SkyTrace",
+  "description": "Find a Bluesky account and view its labels, blocks, lists, and verifications.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "icons": [
     {
       "src": "/icons/icon-192.png",

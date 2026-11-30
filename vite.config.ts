@@ -1,17 +1,20 @@
-import { defineConfig } from 'vitest/config'
-import react, { reactCompilerPreset } from '@vitejs/plugin-react'
-import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-
-const compiler = reactCompilerPreset()
-// Vitest transforms application modules in its server environment.
-compiler.rolldown.applyToEnvironmentHook = () => true
+import { defineConfig } from 'vite'
+import solid from 'vite-plugin-solid'
+import { renderConfigScript } from './runtime-config'
 
 export default defineConfig({
-  plugins: [react(), babel({ include: /\/src\/.*\.[jt]sx?$/, presets: [compiler] }), tailwindcss()],
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.{ts,tsx}'],
-  },
+  plugins: [
+    solid(),
+    tailwindcss(),
+    {
+      name: 'skytrace-runtime-config',
+      configureServer(server) {
+        server.middlewares.use('/config.js', (_request, response) => {
+          response.setHeader('Content-Type', 'text/javascript')
+          response.end(renderConfigScript(process.env))
+        })
+      },
+    },
+  ],
 })
