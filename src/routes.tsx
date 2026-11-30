@@ -127,11 +127,13 @@ function WithDid(props: { actor: string; redirect: (did: Did) => void; children:
     ),
   )
   return (
+    // Keyed, so moving to another labeler's or list owner's page renders it for the new DID.
     <Show
       when={asDid(props.actor)}
+      keyed
       fallback={<Loaded query={account}>{() => <p class="text-muted">Loading…</p>}</Loaded>}
     >
-      {(did) => props.children(did())}
+      {(did) => props.children(did)}
     </Show>
   )
 }
