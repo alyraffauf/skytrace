@@ -1,8 +1,8 @@
 import { AppBskyGraphList, AppBskyGraphStarterpack } from '@atcute/bluesky'
 import { Link } from '@tanstack/solid-router'
 import { children, createSignal, For, Show, splitProps, type JSX } from 'solid-js'
-import { initialOf } from '../lib/format'
-import { describeLabel } from '../lib/labels'
+import { formatDate, initialOf } from '../lib/format'
+import { describeLabel, type LabelState } from '../lib/labels'
 import { blobCid, cdnImageUrl, recordLocation } from '../lib/subject'
 import { accountQuery, labelerQuery, recordQuery, useQuery } from '../queries'
 import { OpenWithButton } from './OpenWith'
@@ -178,9 +178,14 @@ export function LabelTag(props: { labeler: string; value: string; removed?: bool
 
 /**
  * The labels in force on a post or list, credited the way the Labels tab credits them: one line per
- * labeler, its labels by name, then "by" the labeler.
+ * labeler, its labels by name, then "by" the labeler. `ended` labels, removed or expired, follow
+ * struck through, one per line: "removed" or "expired", the date, then "by" the labeler.
  */
-export function LabelCredits(props: { labels: { labelerDid: string; value: string }[]; class?: string }) {
+export function LabelCredits(props: {
+  labels: { labelerDid: string; value: string }[]
+  ended?: LabelState[]
+  class?: string
+}) {
   const byLabeler = () => [...Map.groupBy(props.labels, (label) => label.labelerDid)]
   return (
     <ul class={`flex flex-col gap-1 text-muted ${props.class ?? ''}`}>
@@ -203,11 +208,27 @@ export function LabelCredits(props: { labels: { labelerDid: string; value: strin
           </li>
         )}
       </For>
+      <For each={props.ended}>
+        {(state) => (
+          <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <LabelName labeler={state.labelerDid} value={state.value} ended />
+            <span class="whitespace-nowrap">{endedOn(state)}</span>
+            <span class="inline-flex min-w-0 items-center gap-2 whitespace-nowrap">
+              by <AccountName did={state.labelerDid} />
+            </span>
+          </li>
+        )}
+      </For>
     </ul>
   )
 }
 
-function LabelName(props: { labeler: string; value: string }) {
+const endedOn = (state: LabelState) =>
+  state.status === 'expired' && state.decisive.expiresAt
+    ? `expired ${formatDate(state.decisive.expiresAt)}`
+    : `removed ${formatDate(state.decisive.createdAt)}`
+
+function LabelName(props: { labeler: string; value: string; ended?: boolean }) {
   const info = useLabelInfo(
     () => props.labeler,
     () => props.value,
@@ -217,7 +238,7 @@ function LabelName(props: { labeler: string; value: string }) {
       to="/label/$labeler/$value"
       params={{ labeler: props.labeler, value: props.value }}
       title={info().description}
-      class="font-medium text-fg hover:text-accent"
+      class={props.ended ? 'line-through hover:text-accent' : 'font-medium text-fg hover:text-accent'}
     >
       {info().name}
     </Link>

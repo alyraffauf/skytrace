@@ -8,7 +8,7 @@ import {
 } from '@atcute/bluesky'
 import { createSignal, For, Match, Show, Switch, type JSX } from 'solid-js'
 import { formatDateTime } from '../lib/format'
-import { activeLabels } from '../lib/labels'
+import { activeLabels, labelStates } from '../lib/labels'
 import type { Blob, LegacyBlob } from '@atcute/lexicons/interfaces'
 import { blobCid, blobUrl, cdnImageUrl, parseSubject, recordLocation } from '../lib/subject'
 import { accountQuery, hidesPosts, recordQuery, subjectEventsQuery, useQuery } from '../queries'
@@ -21,13 +21,16 @@ type Media = AppBskyEmbedImages.Main | AppBskyEmbedGallery.Main | AppBskyEmbedVi
 
 /**
  * A post as its record describes it: author, rich text, embeds, and the labels in force on it.
+ * `history` also credits labels that were removed or expired, for lists of posts that were ever labeled.
  * A quoted post renders one level deep, without its own quote.
  */
-export function Post(props: { uri: string; quoted?: boolean }) {
+export function Post(props: { uri: string; quoted?: boolean; history?: boolean }) {
   const did = () => recordLocation(props.uri)?.did
   const post = useQuery(() => recordQuery(props.uri, AppBskyFeedPost.mainSchema))
   const events = useQuery(() => subjectEventsQuery(props.uri))
   const labels = () => activeLabels(events.data ?? [], new Date())
+  const ended = () =>
+    props.history ? labelStates(events.data ?? [], new Date()).filter((state) => state.status !== 'in-force') : []
   // Labeled or self-labeled posts often carry explicit or graphic media, so it starts hidden, as it
   // does while the labels are still loading.
   const isSensitive = () => !events.data || labels().length > 0 || (post.data?.labels?.values.length ?? 0) > 0
@@ -62,8 +65,8 @@ export function Post(props: { uri: string; quoted?: boolean }) {
           )}
         </Match>
       </Switch>
-      <Show when={!props.quoted && labels().length > 0}>
-        <LabelCredits labels={labels()} />
+      <Show when={!props.quoted && labels().length + ended().length > 0}>
+        <LabelCredits labels={labels()} ended={ended()} />
       </Show>
     </article>
   )

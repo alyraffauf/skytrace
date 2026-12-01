@@ -507,7 +507,7 @@ function LabeledPostList(props: { account: Account }) {
     <Paged query={query} empty="No labeled posts indexed.">
       {(record) => (
         <Row subject={record.uri}>
-          <Post uri={record.uri} />
+          <Post uri={record.uri} history />
         </Row>
       )}
     </Paged>
