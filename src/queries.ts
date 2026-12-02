@@ -18,6 +18,7 @@ import {
   useQuery as useSuspendingQuery,
   type QueryClient,
 } from '@tanstack/solid-query'
+import { runWithOwner } from 'solid-js'
 import { skipUnlessOutage, type Page } from './api/clients'
 import { blocks, getBlockers, getListing, getListMembers, getVerifications, type Backlink } from './api/graph'
 import { config } from './config'
@@ -26,14 +27,20 @@ import { getSubjectEvents } from './api/labels'
 import { getRecord } from './api/records'
 
 /**
- * Solid Query's `data` suspends the nearest Suspense boundary until the first result arrives, which
- * blanks whole pages while one optional detail loads. These hooks read `data` only once a result
- * exists, so every component shows its own loading state instead. Import them, not Solid Query's.
+ * Solid Query's `data` is a resource read, which suspends the nearest Suspense boundary while the
+ * query loads, and again on each later update of a query once read. Suspending takes the whole
+ * page out of the document and puts it back, which blanks it and drops focus from any input. These
+ * hooks read `data` outside every boundary, so every component shows its own loading state
+ * instead. Import them, not Solid Query's.
  */
 const withoutSuspense = <Q extends { dataUpdatedAt: number }>(query: Q): Q =>
   new Proxy(query, {
-    get: (target, key, receiver) =>
-      key === 'data' && target.dataUpdatedAt === 0 ? undefined : Reflect.get(target, key, receiver),
+    get: (target, key, receiver) => {
+      if (key !== 'data') return Reflect.get(target, key, receiver)
+      // New data always brings a new `dataUpdatedAt`, so tracking it keeps the untracked read current.
+      void target.dataUpdatedAt
+      return runWithOwner(null, () => Reflect.get(target, key, receiver))
+    },
   })
 
 export const useQuery = ((...args: Parameters<typeof useSuspendingQuery>) =>
